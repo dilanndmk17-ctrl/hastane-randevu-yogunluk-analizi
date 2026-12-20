@@ -1,0 +1,342 @@
+USE HastaneRandevuDB;
+GO
+INSERT INTO roller(rolAdi)
+VALUES
+('hasta'),
+('yönetici');
+
+INSERT INTO Sehirler (SehirId, SehirAdi, Bolge, Enlem, Boylam)
+VALUES
+(23, N'Elazığ',     N'Doğu Anadolu',      38.674816, 39.222515),
+    (44, N'Malatya',    N'Doğu Anadolu',      38.355190, 38.309460),
+    (62, N'Tunceli',    N'Doğu Anadolu',      39.107986, 39.540167),
+    (12, N'Bingöl',     N'Doğu Anadolu',      38.885465, 40.496625),
+    (21, N'Diyarbakır', N'Güneydoğu Anadolu', 37.914410, 40.230629);
+
+INSERT INTO Ilceler (SehirId, IlceAdi)
+VALUES
+    (23, N'Merkez'),
+    (23, N'Kovancılar'),
+    (23, N'Karakoçan'),
+    (23, N'Palu');
+
+INSERT INTO HASTANELER (IlceId, HastaneAdi, Adres, TELEFON, ENLEM, BOYLAM, AktifMi)
+VALUES
+    (1, N'Fethi Sekin Şehir Hastanesi',  N'Ulukent Mah. Elazığ',  N'0424 606 60 00', 38.678900, 39.254200, 1),
+    (1, N'Fırat Üniversitesi Hastanesi', N'Üniversite Mah. Elazığ', N'0424 233 35 55', 38.681200, 39.201500, 1),
+    (1, N'Elazığ Harput Devlet Hastanesi', N'Merkez / Elazığ',     N'0424 238 10 00', 38.672500, 39.218000, 1),
+    (2, N'Kovancılar Devlet Hastanesi',  N'Kovancılar / Elazığ',  N'0424 611 20 10', 38.716500, 39.865400, 1);
+
+    INSERT INTO Klınikler (KlınikAdi, OTM_SURE)
+VALUES
+    (N'İç Hastalıkları (Dahiliye)', 35),
+    (N'Göz Hastalıkları',           25),
+    (N'Kardiyoloji',                40),
+    (N'Ortopedi ve Travmatoloji',   30);
+
+INSERT INTO Hastane_klınkleri (hastaneId,KlınikId,Gunluk_kap)
+VALUES
+(1,1,10),
+(1,2,5),
+(3,4,6),
+(4,2,5);
+
+INSERT INTO Kullancılar (RolId, TcKimlikNo, Ad, Soyad, Email, SifreHash, Telefon)
+VALUES
+    (1, '11111111111', N'Dilan',  N'Demirkesen', N'dilan@ornek.com',  N'HASH_1234', N'05001112233'),
+    (1, '22222222222', N'Ayşe',   N'Yılmaz',     N'ayse@ornek.com',   N'HASH_1234', N'05002223344'),
+    (1, '33333333333', N'Mehmet', N'Kaya',       N'mehmet@ornek.com', N'HASH_1234', N'05003334455'),
+    (2, '99999999999', N'Admin',  N'Yönetici',   N'admin@ornek.com',  N'HASH_ADMIN', N'05009998877');
+
+INSERT INTO Doktorlar (HastaneKlinikId, Unvan, Ad, Soyad, GunlukKapasite, AktifMi)
+VALUES
+    (1, N'Uzm. Dr.',  N'Ahmet',  N'Yılmaz', 10, 1),
+    (1, N'Doç. Dr.',  N'Elif',   N'Demir',  10, 1), 
+    (3, N'Prof. Dr.', N'Murat',  N'Kaya',   12, 1),
+    (4, N'Uzm. Dr.',  N'Zeynep', N'Çelik',  15, 1);
+
+
+INSERT INTO Randevular (HastaId,DoktorId, RandevuTarihi, ResmiSaat, GercekAlinmaSaati, MuayeneBitisSaati, Durum)
+VALUES
+   
+    (1, 1, '2026-12-24', '09:00', '09:15', '09:50', N'Tamamlandi'),
+    (2, 1, '2026-12-24', '09:30', '09:48', '10:25', N'Tamamlandi'),
+    (3, 1, '2026-12-24', '10:00', '10:20', '10:55', N'Tamamlandi'),
+    (1, 1, '2026-12-24', '10:30', '10:48', '11:23', N'Tamamlandi'),
+    (2, 1, '2026-12-24', '11:00', NULL,    NULL,    N'Aktif'),
+    (3, 1, '2026-12-24', '11:30', NULL,    NULL,    N'Aktif'),
+    (1, 1, '2026-12-24', '13:30', NULL,    NULL,    N'Aktif'),
+    (2, 1, '2026-12-24', '14:00', NULL,    NULL,    N'Aktif'),  
+
+        (1, 3, '2026-12-24', '09:30', '09:38', '10:08', N'Tamamlandi'),
+    (2, 3, '2026-12-24', '10:30', '10:40', '11:10', N'Tamamlandi'),
+    (3, 3, '2026-12-24', '11:00', NULL,    NULL,    N'Aktif'),
+        (1, 4, '2026-12-24', '14:00', '13:55', '14:20', N'Tamamlandi'),
+    (2, 4, '2026-12-24', '15:00', '14:56', '15:20', N'Tamamlandi');
+
+USE HastaneRandevuDB;
+GO
+
+
+SELECT
+    h.HastaneAdi,
+    k.KlınikAdi,
+    d.Unvan + N' ' + d.Ad + N' ' + d.Soyad AS Doktor,
+    COUNT(r.RandevuId) AS AlinanRandevu,
+    d.GunlukKapasite,
+    (COUNT(r.RandevuId) * 100) / d.GunlukKapasite AS DolulukYuzdesi,
+    CASE
+        WHEN (COUNT(r.RandevuId) * 100) / d.GunlukKapasite >= 80 THEN N'Kırmızı (Çok Yoğun)'
+        WHEN (COUNT(r.RandevuId) * 100) / d.GunlukKapasite >= 50 THEN N'Turuncu (Orta Yoğun)'
+        ELSE N'Sarı (Az Yoğun)'
+    END AS YogunlukRengi,
+    AVG(DATEDIFF(MINUTE, r.GercekAlinmaSaati, r.MuayeneBitisSaati)) AS OrtTedaviSuresiDk,
+    AVG(DATEDIFF(MINUTE, r.ResmiSaat, r.GercekAlinmaSaati)) AS ResmiSaattenFarkDk
+FROM Doktorlar d
+JOIN Hastane_klınkleri hk ON d.HastaneKlinikId = hk.Hastane_klınkId
+JOIN HASTANELER h ON hk.HastaneId = h.HastaneId
+JOIN Klınikler k ON hk.KlınikId = k.KlınikId
+LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
+GROUP BY h.HastaneAdi, k.KlınikAdi, d.Unvan, d.Ad, d.Soyad, d.GunlukKapasite
+ORDER BY DolulukYuzdesi DESC;
+
+USE HastaneRandevuDB;
+
+
+INSERT INTO Sehirler (SehirId, SehirAdi, Bolge, Enlem, Boylam)
+SELECT v.SehirId, v.SehirAdi, v.Bolge, v.Enlem, v.Boylam
+FROM (VALUES
+    (1,  N'Adana',          N'Akdeniz',           37.000000, 35.321333),
+    (2,  N'Adıyaman',       N'Güneydoğu Anadolu', 37.764751, 38.278561),
+    (3,  N'Afyonkarahisar', N'Ege',               38.750714, 30.556692),
+    (4,  N'Ağrı',           N'Doğu Anadolu',      39.719074, 43.050591),
+    (5,  N'Amasya',         N'Karadeniz',         40.649910, 35.835319),
+    (6,  N'Ankara',         N'İç Anadolu',        39.933365, 32.859741),
+    (7,  N'Antalya',        N'Akdeniz',           36.896891, 30.713323),
+    (8,  N'Artvin',         N'Karadeniz',         41.182778, 41.818333),
+    (9,  N'Aydın',          N'Ege',               37.856041, 27.841631),
+    (10, N'Balıkesir',      N'Marmara',           39.648369, 27.882610),
+    (11, N'Bilecik',        N'Marmara',           40.145129, 29.979870),
+    (12, N'Bingöl',         N'Doğu Anadolu',      38.885465, 40.496625),
+    (13, N'Bitlis',         N'Doğu Anadolu',      38.400578, 42.109490),
+    (14, N'Bolu',           N'Karadeniz',         40.739194, 31.608909),
+    (15, N'Burdur',         N'Akdeniz',           37.720278, 30.290833),
+    (16, N'Bursa',          N'Marmara',           40.188528, 29.060964),
+    (17, N'Çanakkale',      N'Marmara',           40.155312, 26.414160),
+    (18, N'Çankırı',        N'İç Anadolu',        40.601342, 33.613422),
+    (19, N'Çorum',          N'Karadeniz',         40.550556, 34.955556),
+    (20, N'Denizli',        N'Ege',               37.776520, 29.086390),
+    (21, N'Diyarbakır',     N'Güneydoğu Anadolu', 37.914410, 40.230629),
+    (22, N'Edirne',         N'Marmara',           41.681808, 26.562269),
+    (23, N'Elazığ',         N'Doğu Anadolu',      38.674816, 39.222515),
+    (24, N'Erzincan',       N'Doğu Anadolu',      39.750000, 39.500000),
+    (25, N'Erzurum',        N'Doğu Anadolu',      39.904318, 41.267885),
+    (26, N'Eskişehir',      N'İç Anadolu',        39.776667, 30.520556),
+    (27, N'Gaziantep',      N'Güneydoğu Anadolu', 37.066222, 37.383320),
+    (28, N'Giresun',        N'Karadeniz',         40.912811, 38.389530),
+    (29, N'Gümüşhane',      N'Karadeniz',         40.460278, 39.481389),
+    (30, N'Hakkari',        N'Doğu Anadolu',      37.574444, 43.740833),
+    (31, N'Hatay',          N'Akdeniz',           36.401849, 36.349810),
+    (32, N'Isparta',        N'Akdeniz',           37.764771, 30.556561),
+    (33, N'Mersin',         N'Akdeniz',           36.812104, 34.641481),
+    (34, N'İstanbul',       N'Marmara',           41.008238, 28.978359),
+    (35, N'İzmir',          N'Ege',               38.423734, 27.142826),
+    (36, N'Kars',           N'Doğu Anadolu',      40.601338, 43.097452),
+    (37, N'Kastamonu',      N'Karadeniz',         41.388710, 33.782730),
+    (38, N'Kayseri',        N'İç Anadolu',        38.731220, 35.478729),
+    (39, N'Kırklareli',     N'Marmara',           41.733333, 27.216667),
+    (40, N'Kırşehir',       N'İç Anadolu',        39.142500, 34.170833),
+    (41, N'Kocaeli',        N'Marmara',           40.853270, 29.881520),
+    (42, N'Konya',          N'İç Anadolu',        37.874642, 32.493156),
+    (43, N'Kütahya',        N'Ege',               39.416667, 29.983333),
+    (44, N'Malatya',        N'Doğu Anadolu',      38.355190, 38.309460),
+    (45, N'Manisa',         N'Ege',               38.619100, 27.428900),
+    (46, N'Kahramanmaraş',  N'Akdeniz',           37.585833, 36.937147),
+    (47, N'Mardin',         N'Güneydoğu Anadolu', 37.321163, 40.724477),
+    (48, N'Muğla',          N'Ege',               37.215278, 28.363611),
+    (49, N'Muş',            N'Doğu Anadolu',      38.743293, 41.506482),
+    (50, N'Nevşehir',       N'İç Anadolu',        38.624423, 34.723969),
+    (51, N'Niğde',          N'İç Anadolu',        37.966667, 34.683333),
+    (52, N'Ordu',           N'Karadeniz',         40.983879, 37.876411),
+    (53, N'Rize',           N'Karadeniz',         41.020050, 40.523449),
+    (54, N'Sakarya',        N'Marmara',           40.756878, 30.378137),
+    (55, N'Samsun',         N'Karadeniz',         41.286670, 36.330000),
+    (56, N'Siirt',          N'Güneydoğu Anadolu', 37.933333, 41.950000),
+    (57, N'Sinop',          N'Karadeniz',         42.023140, 35.153069),
+    (58, N'Sivas',          N'İç Anadolu',        39.747662, 37.017879),
+    (59, N'Tekirdağ',       N'Marmara',           40.983333, 27.516667),
+    (60, N'Tokat',          N'Karadeniz',         40.316667, 36.550000),
+    (61, N'Trabzon',        N'Karadeniz',         41.002697, 39.716763),
+    (62, N'Tunceli',        N'Doğu Anadolu',      39.107986, 39.540167),
+    (63, N'Şanlıurfa',      N'Güneydoğu Anadolu', 37.167404, 38.795515),
+    (64, N'Uşak',           N'Ege',               38.682301, 29.408190),
+    (65, N'Van',            N'Doğu Anadolu',      38.494167, 43.380000),
+    (66, N'Yozgat',         N'İç Anadolu',        39.818081, 34.814689),
+    (67, N'Zonguldak',      N'Karadeniz',         41.456409, 31.798731),
+    (68, N'Aksaray',        N'İç Anadolu',        38.368690, 34.036980),
+    (69, N'Bayburt',        N'Karadeniz',         40.255169, 40.224880),
+    (70, N'Karaman',        N'İç Anadolu',        37.175930, 33.228748),
+    (71, N'Kırıkkale',      N'İç Anadolu',        39.846821, 33.515251),
+    (72, N'Batman',         N'Güneydoğu Anadolu', 37.881168, 41.135090),
+    (73, N'Şırnak',         N'Güneydoğu Anadolu', 37.516389, 42.461111),
+    (74, N'Bartın',         N'Karadeniz',         41.634444, 32.337500),
+    (75, N'Ardahan',        N'Doğu Anadolu',      41.110481, 42.702171),
+    (76, N'Iğdır',          N'Doğu Anadolu',      39.916667, 44.033333),
+    (77, N'Yalova',         N'Marmara',           40.650000, 29.266667),
+    (78, N'Karabük',        N'Karadeniz',         41.206100, 32.620350),
+    (79, N'Kilis',          N'Güneydoğu Anadolu', 36.718399, 37.121220),
+    (80, N'Osmaniye',       N'Akdeniz',           37.074167, 36.247778),
+    (81, N'Düzce',          N'Karadeniz',         40.843849, 31.156540)
+) AS v(SehirId, SehirAdi, Bolge, Enlem, Boylam)
+WHERE NOT EXISTS (SELECT 1 FROM Sehirler s WHERE s.SehirId = v.SehirId);
+GO
+
+SELECT COUNT(*) AS ToplamSehirSayisi FROM Sehirler;
+GO
+USE HastaneRandevuDB;
+GO
+
+-- ============================================================
+-- 1. 81 İLİN TAMAMINA OTOMATİK MERKEZ İLÇE & ÖRNEK HASTANE
+-- ============================================================
+
+-- Henüz ilçesi olmayan 76 ile 'Merkez' ilçesi ekle
+INSERT INTO Ilceler (SehirId, IlceAdi)
+SELECT s.SehirId, N'Merkez'
+FROM Sehirler s
+WHERE NOT EXISTS (SELECT 1 FROM Ilceler i WHERE i.SehirId = s.SehirId);
+GO
+
+-- Henüz hastanesi olmayan ilçelere örnek Devlet/Şehir Hastanesi ekle
+INSERT INTO HASTANELER (IlceId, HastaneAdi, Adres, TELEFON, ENLEM, BOYLAM, AktifMi)
+SELECT i.IlceId, s.SehirAdi + N' Eğitim ve Araştırma Hastanesi', s.SehirAdi + N' Merkez', N'0000 000 00 00', s.Enlem, s.Boylam, 1
+FROM Ilceler i
+JOIN Sehirler s ON i.SehirId = s.SehirId
+WHERE i.IlceAdi = N'Merkez'
+  AND NOT EXISTS (SELECT 1 FROM HASTANELER h WHERE h.IlceId = i.IlceId);
+GO
+
+-- ============================================================
+-- 2. ÇİFTE RANDEVU KORUMASI (İPTAL EDİLİNCE SAAT TEKRAR AÇILIR)
+-- ============================================================
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_Doktor_Tarih_Saat_Aktif')
+CREATE UNIQUE INDEX UX_Doktor_Tarih_Saat_Aktif
+ON Randevular (DoktorId, RandevuTarihi, ResmiSaat)
+WHERE Durum <> N'Iptal';
+GO
+
+-- ============================================================
+-- 3. FİGMA 5 DETAY EKRANI İÇİN HAZIR ANALİZ VIEW'LARI
+-- ============================================================
+
+-- DETAY 1: İl Bazlı Yoğunluk Analizi
+CREATE OR ALTER VIEW vw_IlYogunluk AS
+SELECT
+    s.SehirId,
+    s.SehirAdi,
+    s.Bolge,
+    s.Enlem,
+    s.Boylam,
+    COUNT(DISTINCT h.HastaneId) AS HastaneSayisi,
+    COUNT(r.RandevuId) AS ToplamRandevu,
+    ISNULL(SUM(DISTINCT d.GunlukKapasite), 20) AS ToplamKapasite,
+    CASE
+        WHEN ISNULL(SUM(DISTINCT d.GunlukKapasite), 0) = 0 THEN 0
+        ELSE (COUNT(r.RandevuId) * 100) / SUM(DISTINCT d.GunlukKapasite)
+    END AS DolulukYuzdesi
+FROM Sehirler s
+LEFT JOIN Ilceler i ON s.SehirId = i.SehirId
+LEFT JOIN HASTANELER h ON i.IlceId = h.IlceId
+LEFT JOIN Hastane_klınkleri hk ON h.HastaneId = hk.HastaneId
+LEFT JOIN Doktorlar d ON hk.Hastane_klınkId = d.HastaneKlinikId
+LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
+GROUP BY s.SehirId, s.SehirAdi, s.Bolge, s.Enlem, s.Boylam;
+GO
+
+-- DETAY 2: İlçe Bazlı Yoğunluk Analizi
+CREATE OR ALTER VIEW vw_IlceYogunluk AS
+SELECT
+    s.SehirId,
+    s.SehirAdi,
+    i.IlceId,
+    i.IlceAdi,
+    COUNT(DISTINCT h.HastaneId) AS HastaneSayisi,
+    COUNT(r.RandevuId) AS ToplamRandevu
+FROM Ilceler i
+JOIN Sehirler s ON i.SehirId = s.SehirId
+LEFT JOIN HASTANELER h ON i.IlceId = h.IlceId
+LEFT JOIN Hastane_klınkleri hk ON h.HastaneId = hk.HastaneId
+LEFT JOIN Doktorlar d ON hk.Hastane_klınkId = d.HastaneKlinikId
+LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
+GROUP BY s.SehirId, s.SehirAdi, i.IlceId, i.IlceAdi;
+GO
+
+-- DETAY 3: Klinik Günlük Yoğunluk Tahmini
+CREATE OR ALTER VIEW vw_KlinikGunlukYogunluk AS
+SELECT
+    k.KlınikId,
+    k.KlınikAdi,
+    k.OTM_SURE AS OrtMuayeneSuresiDk,
+    r.RandevuTarihi,
+    COUNT(r.RandevuId) AS AlinanRandevu,
+    AVG(DATEDIFF(MINUTE, r.ResmiSaat, r.GercekAlinmaSaati)) AS OrtSapmaDk
+FROM Klınikler k
+JOIN Hastane_klınkleri hk ON k.KlınikId = hk.KlınikId
+JOIN Doktorlar d ON hk.Hastane_klınkId = d.HastaneKlinikId
+JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
+GROUP BY k.KlınikId, k.KlınikAdi, k.OTM_SURE, r.RandevuTarihi;
+GO
+
+-- DETAY 4: Hastane & Poliklinik Karşılaştırması
+CREATE OR ALTER VIEW vw_HastaneKlinikYogunluk AS
+SELECT
+    h.HastaneId,
+    h.HastaneAdi,
+    h.IlceId,
+    h.ENLEM,
+    h.BOYLAM,
+    k.KlınikId,
+    k.KlınikAdi,
+    hk.GUNLUK_KAP AS GunlukKapasite,
+    COUNT(r.RandevuId) AS AlinanRandevu,
+    (COUNT(r.RandevuId) * 100) / hk.GUNLUK_KAP AS DolulukYuzdesi,
+    AVG(DATEDIFF(MINUTE, r.GercekAlinmaSaati, r.MuayeneBitisSaati)) AS OrtTedaviSuresiDk,
+    AVG(DATEDIFF(MINUTE, r.ResmiSaat, r.GercekAlinmaSaati)) AS ResmiSaattenFarkDk
+FROM Hastane_klınkleri hk
+JOIN HASTANELER h ON hk.HastaneId = h.HastaneId
+JOIN Klınikler k ON hk.KlınikId = k.KlınikId
+LEFT JOIN Doktorlar d ON hk.Hastane_klınkId = d.HastaneKlinikId
+LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
+GROUP BY h.HastaneId, h.HastaneAdi, h.IlceId, h.ENLEM, h.BOYLAM, k.KlınikId, k.KlınikAdi, hk.GUNLUK_KAP;
+GO
+
+-- DETAY 5: Hekim Yoğunluğu, Tedavi Süresi ve Sapma Analizi
+CREATE OR ALTER VIEW vw_DoktorYogunluk AS
+SELECT
+    d.DoktorId,
+    d.Unvan + N' ' + d.Ad + N' ' + d.Soyad AS DoktorAdi,
+    h.HastaneId,
+    h.HastaneAdi,
+    k.KlınikId,
+    k.KlınikAdi,
+    d.GunlukKapasite,
+    COUNT(r.RandevuId) AS AlinanRandevu,
+    (COUNT(r.RandevuId) * 100) / d.GunlukKapasite AS DolulukYuzdesi,
+    CASE
+        WHEN (COUNT(r.RandevuId) * 100) / d.GunlukKapasite >= 80 THEN N'Kırmızı'
+        WHEN (COUNT(r.RandevuId) * 100) / d.GunlukKapasite >= 50 THEN N'Turuncu'
+        ELSE N'Sarı'
+    END AS YogunlukRengi,
+    AVG(DATEDIFF(MINUTE, r.GercekAlinmaSaati, r.MuayeneBitisSaati)) AS OrtTedaviSuresiDk,
+    AVG(DATEDIFF(MINUTE, r.ResmiSaat, r.GercekAlinmaSaati)) AS ResmiSaattenFarkDk
+FROM Doktorlar d
+JOIN Hastane_klınkleri hk ON d.HastaneKlinikId = hk.Hastane_klınkId
+JOIN HASTANELER h ON hk.HastaneId = h.HastaneId
+JOIN Klınikler k ON hk.KlınikId = k.KlınikId
+LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
+GROUP BY d.DoktorId, d.Unvan, d.Ad, d.Soyad, h.HastaneId, h.HastaneAdi, k.KlınikId, k.KlınikAdi, d.GunlukKapasite;
+GO
+
+-- Hızlı Test: Doktor yoğunluklarını tek satırda gör!
+SELECT * FROM vw_DoktorYogunluk ORDER BY DolulukYuzdesi DESC;
+GO
