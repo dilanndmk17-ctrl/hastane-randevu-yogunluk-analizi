@@ -310,7 +310,7 @@ LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
 GROUP BY h.HastaneId, h.HastaneAdi, h.IlceId, h.ENLEM, h.BOYLAM, k.KlınikId, k.KlınikAdi, hk.GUNLUK_KAP;
 GO
 
--- DETAY 5: Hekim Yoğunluğu, Tedavi Süresi ve Sapma Analizi
+
 CREATE OR ALTER VIEW vw_DoktorYogunluk AS
 SELECT
     d.DoktorId,
@@ -337,6 +337,188 @@ LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
 GROUP BY d.DoktorId, d.Unvan, d.Ad, d.Soyad, h.HastaneId, h.HastaneAdi, k.KlınikId, k.KlınikAdi, d.GunlukKapasite;
 GO
 
--- Hızlı Test: Doktor yoğunluklarını tek satırda gör!
 SELECT * FROM vw_DoktorYogunluk ORDER BY DolulukYuzdesi DESC;
+
+USE HastaneRandevuDB;
 GO
+
+
+INSERT INTO Hastane_klınkleri (HastaneId, KlınikId, GUNLUK_KAP)
+SELECT h.HastaneId, k.KlınikId, 10
+FROM HASTANELER h
+CROSS JOIN Klınikler k
+WHERE k.KlınikId IN (1, 2)
+  AND NOT EXISTS (
+      SELECT 1 FROM Hastane_klınkleri hk
+      WHERE hk.HastaneId = h.HastaneId AND hk.KlınikId = k.KlınikId
+  );
+
+
+INSERT INTO Doktorlar (HastaneKlinikId, Unvan, Ad, Soyad, GunlukKapasite, AktifMi)
+SELECT
+    hk.Hastane_klınkId,
+    CASE WHEN hk.KlınikId = 1 THEN N'Uzm. Dr.' ELSE N'Op. Dr.' END,
+    s.SehirAdi,
+    CASE WHEN hk.KlınikId = 1 THEN N'Dahiliye Hekimi' ELSE N'Göz Hekimi' END,
+    10,
+    1
+FROM Hastane_klınkleri hk
+JOIN HASTANELER h ON hk.HastaneId = h.HastaneId
+JOIN Ilceler i ON h.IlceId = i.IlceId
+JOIN Sehirler s ON i.SehirId = s.SehirId
+WHERE NOT EXISTS (
+    SELECT 1 FROM Doktorlar d WHERE d.HastaneKlinikId = hk.Hastane_klınkId
+);
+
+
+;WITH Saatler AS (
+    SELECT 1 AS Sira, CAST('09:00' AS TIME) AS Saat UNION ALL
+    SELECT 2, '09:30' UNION ALL
+    SELECT 3, '10:00' UNION ALL
+    SELECT 4, '10:30' UNION ALL
+    SELECT 5, '11:00' UNION ALL
+    SELECT 6, '13:30' UNION ALL
+    SELECT 7, '14:00' UNION ALL
+    SELECT 8, '14:30' UNION ALL
+    SELECT 9, '15:00'
+)
+INSERT INTO Randevular (HastaId, DoktorId, RandevuTarihi, ResmiSaat, GercekAlinmaSaati, MuayeneBitisSaati, Durum)
+SELECT
+    1,
+    d.DoktorId,
+    '2026-12-24',
+    st.Saat,
+    DATEADD(MINUTE, (ABS(CHECKSUM(d.DoktorId)) % 25) - 5, st.Saat),
+    DATEADD(MINUTE, (ABS(CHECKSUM(d.DoktorId)) % 25) + 20, st.Saat),
+    N'Tamamlandi'
+FROM Doktorlar d
+JOIN Saatler st ON st.Sira <= (ABS(CHECKSUM(d.DoktorId)) % 9) + 1
+WHERE NOT EXISTS (
+    SELECT 1 FROM Randevular r
+    WHERE r.DoktorId = d.DoktorId
+      AND r.RandevuTarihi = '2026-12-24'
+      AND r.ResmiSaat = st.Saat
+);
+GO
+
+SELECT TOP 10 SehirAdi, DolulukYuzdesi, ToplamRandevu
+FROM vw_IlYogunluk
+ORDER BY DolulukYuzdesi DESC;
+
+USE HastaneRandevuDB;
+GO
+
+-- 1. Doktorlar tablosuna MuayeneYeri (Pol-1, Pol-2, Pol-3) kolonu ekle
+IF COL_LENGTH('Doktorlar', 'MuayeneYeri') IS NULL
+    ALTER TABLE Doktorlar ADD MuayeneYeri NVARCHAR(40) NOT NULL DEFAULT N'Pol-1';
+GO
+
+-- 2. Fethi Sekin Dahiliye için Pol-1 (Kırmızı), Pol-2 (Sarı), Pol-3 (Turuncu) kur
+UPDATE Doktorlar SET MuayeneYeri = N'Pol-1' WHERE DoktorId = 1;
+UPDATE Doktorlar SET MuayeneYeri = N'Pol-2' WHERE DoktorId = 2;
+
+IF NOT EXISTS (SELECT 1 FROM Doktorlar WHERE Ad = N'Kemal' AND Soyad = N'Arslan')
+INSERT INTO Doktorlar (HastaneKlinikId, Unvan, Ad, Soyad, GunlukKapasite, AktifMi, MuayeneYeri)
+VALUES (1, N'Uzm. Dr.', N'Kemal', N'Arslan', 10, 1, N'Pol-3');
+GO
+
+-- Pol-2 (Elif Demir) için 2 sakin randevu (%20 Sarı)
+INSERT INTO Randevular (HastaId, DoktorId, RandevuTarihi, ResmiSaat, GercekAlinmaSaati, MuayeneBitisSaati, Durum)
+SELECT 1, 2, '2026-12-24', s.Saat, s.Gercek, s.Bitis, N'Tamamlandi'
+FROM (VALUES
+    (CAST('09:00' AS TIME), CAST('09:00' AS TIME), CAST('09:22' AS TIME)),
+    (CAST('10:00' AS TIME), CAST('09:58' AS TIME), CAST('10:20' AS TIME))
+) s(Saat, Gercek, Bitis)
+WHERE NOT EXISTS (
+    SELECT 1 FROM Randevular r WHERE r.DoktorId = 2 AND r.RandevuTarihi = '2026-12-24' AND r.ResmiSaat = s.Saat
+);
+
+-- Pol-3 (Kemal Arslan) için 6 orta yoğun randevu (%60 Turuncu)
+DECLARE @KemalId INT = (SELECT TOP 1 DoktorId FROM Doktorlar WHERE Ad = N'Kemal' AND Soyad = N'Arslan');
+IF @KemalId IS NOT NULL
+INSERT INTO Randevular (HastaId, DoktorId, RandevuTarihi, ResmiSaat, GercekAlinmaSaati, MuayeneBitisSaati, Durum)
+SELECT 1, @KemalId, '2026-12-24', s.Saat, DATEADD(MINUTE, 9, s.Saat), DATEADD(MINUTE, 36, s.Saat), N'Tamamlandi'
+FROM (VALUES
+    (CAST('09:00' AS TIME)), (CAST('09:30' AS TIME)), (CAST('10:00' AS TIME)),
+    (CAST('10:30' AS TIME)), (CAST('11:00' AS TIME)), (CAST('14:00' AS TIME))
+) s(Saat)
+WHERE NOT EXISTS (
+    SELECT 1 FROM Randevular r WHERE r.DoktorId = @KemalId AND r.RandevuTarihi = '2026-12-24' AND r.ResmiSaat = s.Saat
+);
+GO
+
+-- 3. Büyük illere ek ilçeler ekle
+INSERT INTO Ilceler (SehirId, IlceAdi)
+SELECT v.SehirId, v.IlceAdi
+FROM (VALUES
+    (34, N'Kadıköy'), (34, N'Beşiktaş'), (34, N'Üsküdar'),
+    (6, N'Çankaya'), (6, N'Keçiören'),
+    (35, N'Konak'), (35, N'Bornova'),
+    (44, N'Battalgazi'), (44, N'Yeşilyurt')
+) v(SehirId, IlceAdi)
+WHERE NOT EXISTS (SELECT 1 FROM Ilceler i WHERE i.SehirId = v.SehirId AND i.IlceAdi = v.IlceAdi);
+GO
+
+-- 4. vw_DoktorYogunluk VIEW'ını MuayeneYeri + İl/İlçe + Koordinat ile güncelle
+CREATE OR ALTER VIEW vw_DoktorYogunluk AS
+SELECT
+    d.DoktorId,
+    d.Unvan + N' ' + d.Ad + N' ' + d.Soyad AS DoktorAdi,
+    d.MuayeneYeri,
+    s.SehirId,
+    s.SehirAdi,
+    i.IlceId,
+    i.IlceAdi,
+    h.HastaneId,
+    h.HastaneAdi,
+    h.ENLEM AS HastaneEnlem,
+    h.BOYLAM AS HastaneBoylam,
+    s.Enlem AS SehirEnlem,
+    s.Boylam AS SehirBoylam,
+    k.KlınikId,
+    k.KlınikAdi,
+    d.GunlukKapasite,
+    COUNT(r.RandevuId) AS AlinanRandevu,
+    (COUNT(r.RandevuId) * 100) / d.GunlukKapasite AS DolulukYuzdesi,
+    CASE
+        WHEN (COUNT(r.RandevuId) * 100) / d.GunlukKapasite >= 80 THEN N'Kırmızı'
+        WHEN (COUNT(r.RandevuId) * 100) / d.GunlukKapasite >= 50 THEN N'Turuncu'
+        ELSE N'Sarı'
+    END AS YogunlukRengi,
+    AVG(DATEDIFF(MINUTE, r.GercekAlinmaSaati, r.MuayeneBitisSaati)) AS OrtTedaviSuresiDk,
+    AVG(DATEDIFF(MINUTE, r.ResmiSaat, r.GercekAlinmaSaati)) AS ResmiSaattenFarkDk
+FROM Doktorlar d
+JOIN Hastane_klınkleri hk ON d.HastaneKlinikId = hk.Hastane_klınkId
+JOIN HASTANELER h ON hk.HastaneId = h.HastaneId
+JOIN Ilceler i ON h.IlceId = i.IlceId
+JOIN Sehirler s ON i.SehirId = s.SehirId
+JOIN Klınikler k ON hk.KlınikId = k.KlınikId
+LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
+GROUP BY d.DoktorId, d.Unvan, d.Ad, d.Soyad, d.MuayeneYeri, s.SehirId, s.SehirAdi, i.IlceId, i.IlceAdi,
+         h.HastaneId, h.HastaneAdi, h.ENLEM, h.BOYLAM, s.Enlem, s.Boylam, k.KlınikId, k.KlınikAdi, d.GunlukKapasite;
+GO
+
+-- 5. Saatlik Yoğunluk VIEW'ı (Hangi saat dilimi daha sakin?)
+CREATE OR ALTER VIEW vw_SaatlikYogunluk AS
+SELECT
+    k.KlınikId,
+    k.KlınikAdi,
+    CASE
+        WHEN DATEPART(HOUR, r.ResmiSaat) < 11 THEN N'09:00 - 11:00 (Sabah)'
+        WHEN DATEPART(HOUR, r.ResmiSaat) < 13 THEN N'11:00 - 13:00 (Öğle)'
+        ELSE N'13:30 - 16:00 (Öğleden Sonra)'
+    END AS SaatDilimi,
+    COUNT(r.RandevuId) AS RandevuSayisi
+FROM Randevular r
+JOIN Doktorlar d ON r.DoktorId = d.DoktorId
+JOIN Hastane_klınkleri hk ON d.HastaneKlinikId = hk.Hastane_klınkId
+JOIN Klınikler k ON hk.KlınikId = k.KlınikId
+WHERE r.Durum <> N'Iptal'
+GROUP BY k.KlınikId, k.KlınikAdi,
+    CASE
+        WHEN DATEPART(HOUR, r.ResmiSaat) < 11 THEN N'09:00 - 11:00 (Sabah)'
+        WHEN DATEPART(HOUR, r.ResmiSaat) < 13 THEN N'11:00 - 13:00 (Öğle)'
+        ELSE N'13:30 - 16:00 (Öğleden Sonra)'
+    END;
+GO
+
