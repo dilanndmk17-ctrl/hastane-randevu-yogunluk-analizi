@@ -47,7 +47,6 @@ def mesafe_km(lat1, lon1, lat2, lon2):
     return round(2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a)), 1)
 
 
-# --- MODELLER ---
 class GirisIstegi(BaseModel):
     tc_kimlik_no: str
     sifre: str
@@ -76,12 +75,20 @@ class YeniHastane(BaseModel):
     telefon: str = "0424 000 00 00"
 
 
+class YeniDoktor(BaseModel):
+    hastane_klinik_id: int = 1
+    unvan: str = "Uzm. Dr."
+    ad: str
+    soyad: str
+    muayene_yeri: str = "Pol-4"
+    gunluk_kapasite: int = 10
+
+
 @app.get("/")
 def ana_sayfa():
     return {"durum": "Aktif", "mesaj": "Hastane Randevu & Yoğunluk API çalışıyor!"}
 
 
-# --- GERÇEK GİRİŞ & KAYIT OL (MSSQL Kullanicilar) ---
 @app.post("/auth/login")
 def giris_yap(veri: GirisIstegi):
     rows = run_query(
@@ -127,7 +134,7 @@ def kayit_ol(veri: KayitIstegi):
         conn.close()
 
 
-# --- SEÇİM LİSTELERİ ---
+# --- TEKRARSIZ GERÇEK SEÇİM LİSTELERİ ---
 @app.get("/sehirler")
 def sehirleri_getir():
     return run_query("SELECT SehirId, SehirAdi, Bolge, Enlem, Boylam FROM Sehirler ORDER BY SehirId")
@@ -135,13 +142,23 @@ def sehirleri_getir():
 
 @app.get("/ilceler/{sehir_id}")
 def ilceleri_getir(sehir_id: int):
-    return run_query("SELECT IlceId, IlceAdi FROM Ilceler WHERE SehirId = %s ORDER BY IlceAdi", (sehir_id,))
+    return run_query(
+        "SELECT MIN(IlceId) AS IlceId, IlceAdi FROM Ilceler WHERE SehirId = %s GROUP BY IlceAdi ORDER BY IlceAdi",
+        (sehir_id,),
+    )
 
 
 @app.get("/hastaneler/{ilce_id}")
 def hastaneleri_getir(ilce_id: int):
     return run_query(
-        "SELECT HastaneId, HastaneAdi, Adres, TELEFON, ENLEM, BOYLAM FROM HASTANELER WHERE IlceId = %s AND AktifMi = 1",
+        """
+        SELECT MIN(HastaneId) AS HastaneId, HastaneAdi, MAX(Adres) AS Adres,
+               MAX(TELEFON) AS TELEFON, MAX(ENLEM) AS ENLEM, MAX(BOYLAM) AS BOYLAM
+        FROM HASTANELER
+        WHERE IlceId = %s AND AktifMi = 1
+        GROUP BY HastaneAdi
+        ORDER BY HastaneAdi
+        """,
         (ilce_id,),
     )
 
@@ -151,15 +168,20 @@ def klinikleri_getir():
     return run_query("SELECT KlınikId AS KlinikId, KlınikAdi AS KlinikAdi, OTM_SURE AS OrtMuayeneSuresiDk FROM Klınikler ORDER BY KlınikAdi")
 
 
-# --- YOĞUNLUK ANALİZLERİ (İLÇE, HASTANE, POL-1/2/3, SAATLİK) ---
+# --- YOĞUNLUK ANALİZLERİ ---
 @app.get("/yogunluk/ilceler/{sehir_id}")
 def ilce_yogunluklari(sehir_id: int):
-    return run_query("SELECT * FROM vw_IlceYogunluk WHERE SehirId = %s ORDER BY ToplamRandevu DESC", (sehir_id,))
-
-
-@app.get("/yogunluk/hastaneler")
-def hastane_yogunluklari():
-    return run_query("SELECT * FROM vw_HastaneKlinikYogunluk ORDER BY DolulukYuzdesi DESC")
+    return run_query(
+        """
+        SELECT SehirId, SehirAdi, MIN(IlceId) AS IlceId, IlceAdi,
+               SUM(HastaneSayisi) AS HastaneSayisi, SUM(ToplamRandevu) AS ToplamRandevu
+        FROM vw_IlceYogunluk
+        WHERE SehirId = %s
+        GROUP BY SehirId, SehirAdi, IlceAdi
+        ORDER BY SUM(ToplamRandevu) DESC
+        """,
+        (sehir_id,),
+    )
 
 
 @app.get("/yogunluk/doktorlar")
@@ -172,7 +194,6 @@ def saatlik_yogunluk(klinik_id: int):
     return run_query("SELECT * FROM vw_SaatlikYogunluk WHERE KlınikId = %s ORDER BY SaatDilimi", (klinik_id,))
 
 
-# --- AKILLI ÖNERİ (EN SAKİN POLİKLİNİK + KM MESAFESİ) ---
 @app.get("/oneri/{sehir_id}/{klinik_id}")
 def akilli_oneri(sehir_id: int, klinik_id: int):
     rows = run_query(
@@ -216,14 +237,11 @@ def hasta_randevulari(hasta_id: int):
     return run_query(
         """
         SELECT TOP 30
-            r.RandevuId,
-            r.RandevuTarihi,
+            r.RandevuId, r.RandevuTarihi,
             CONVERT(VARCHAR(5), r.ResmiSaat, 108) AS ResmiSaat,
             r.Durum,
             d.Unvan + N' ' + d.Ad + N' ' + d.Soyad AS DoktorAdi,
-            d.MuayeneYeri,
-            h.HastaneAdi,
-            k.KlınikAdi AS KlinikAdi,
+            d.MuayeneYeri, h.HastaneAdi, k.KlınikAdi AS KlinikAdi,
             ISNULL(v.ResmiSaattenFarkDk, 0) AS OrtSapmaDk
         FROM Randevular r
         JOIN Doktorlar d ON r.DoktorId = d.DoktorId
@@ -250,23 +268,36 @@ def randevu_iptal(randevu_id: int):
         conn.close()
 
 
-# --- YÖNETİCİ PANELİ + AKILLI YÜK DENGELEME UYARILARI ---
+# --- GELİŞMİŞ YÖNETİCİ PANELİ (GÜNLÜK OPERASYON + DOKTOR DURUMLARI + VERİ EKLEME) ---
 @app.get("/admin/ozet")
 def admin_ozet():
-    ozet = run_query(
+    bugun = run_query(
         """
         SELECT
-            (SELECT COUNT(*) FROM Ilceler) AS ToplamIlce,
-            (SELECT COUNT(*) FROM HASTANELER WHERE AktifMi = 1) AS ToplamHastane,
-            (SELECT COUNT(*) FROM Doktorlar WHERE AktifMi = 1) AS ToplamDoktor,
-            (SELECT COUNT(*) FROM Randevular WHERE Durum = N'Aktif') AS AktifRandevu
+            ISNULL(SUM(CASE WHEN Durum = N'Tamamlandi' THEN 1 ELSE 0 END), 0) AS GelenHasta,
+            ISNULL(SUM(CASE WHEN Durum = N'Aktif' THEN 1 ELSE 0 END), 0) AS BekleyenHasta,
+            ISNULL(SUM(CASE WHEN Durum = N'Iptal' THEN 1 ELSE 0 END), 0) AS GelmeyenIptal,
+            ISNULL(SUM(DATEDIFF(MINUTE, GercekAlinmaSaati, MuayeneBitisSaati)), 0) AS ToplamMuayeneDk,
+            ISNULL(AVG(DATEDIFF(MINUTE, GercekAlinmaSaati, MuayeneBitisSaati)), 0) AS OrtMuayeneDk
+        FROM Randevular
         """
     )[0]
-    doktorlar = run_query("SELECT * FROM vw_DoktorYogunluk ORDER BY DolulukYuzdesi DESC")
+    bugun["ToplamMuayeneSaat"] = round((bugun["ToplamMuayeneDk"] or 0) / 60.0, 1)
+
+    doktor_durumlari = run_query(
+        """
+        SELECT TOP 15 v.*, d.AktifMi
+        FROM vw_DoktorYogunluk v
+        JOIN Doktorlar d ON v.DoktorId = d.DoktorId
+        WHERE v.SehirId = 23
+        ORDER BY v.DolulukYuzdesi DESC
+        """
+    )
+
     uyarilar = []
-    for yogun in doktorlar:
+    for yogun in doktor_durumlari:
         if (yogun["DolulukYuzdesi"] or 0) >= 80:
-            for sakin in doktorlar:
+            for sakin in doktor_durumlari:
                 if (
                     sakin["HastaneId"] == yogun["HastaneId"]
                     and sakin["KlınikId"] == yogun["KlınikId"]
@@ -275,10 +306,27 @@ def admin_ozet():
                 ):
                     uyarilar.append({
                         "baslik": f"{yogun['HastaneAdi']} — {yogun['KlınikAdi']}",
-                        "mesaj": f"{yogun['MuayeneYeri']} (%{yogun['DolulukYuzdesi']} Kırmızı) çok yoğun, {sakin['MuayeneYeri']} (%{sakin['DolulukYuzdesi']} Sarı) sakin → Yeni randevuları {sakin['MuayeneYeri']}'e yönlendirin.",
+                        "mesaj": f"{yogun['MuayeneYeri']} (%{yogun['DolulukYuzdesi']} Kırmızı) çok yoğun, {sakin['MuayeneYeri']} (%{sakin['DolulukYuzdesi']} Sarı) sakin → Randevuları {sakin['MuayeneYeri']}'e yönlendirin.",
                     })
                     break
-    return {"ozet": ozet, "yuk_dengeleme_uyarilari": uyarilar[:5]}
+
+    return {
+        "bugun": bugun,
+        "doktor_durumlari": doktor_durumlari,
+        "yuk_dengeleme_uyarilari": uyarilar[:5],
+    }
+
+
+@app.patch("/admin/doktorlar/{doktor_id}/durum")
+def doktor_durum_degistir(doktor_id: int):
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE Doktorlar SET AktifMi = CASE WHEN AktifMi = 1 THEN 0 ELSE 1 END WHERE DoktorId = %s", (doktor_id,))
+        conn.commit()
+        return {"mesaj": "Hekim çalışma durumu güncellendi!"}
+    finally:
+        conn.close()
 
 
 @app.post("/admin/hastaneler")
@@ -294,6 +342,24 @@ def hastane_ekle(veri: YeniHastane):
             (veri.ilce_id, veri.hastane_adi, veri.adres, veri.telefon),
         )
         conn.commit()
-        return {"mesaj": f"'{veri.hastane_adi}' veritabanına başarıyla eklendi!"}
+        return {"mesaj": f"'{veri.hastane_adi}' veritabanına eklendi!"}
+    finally:
+        conn.close()
+
+
+@app.post("/admin/doktorlar")
+def doktor_ekle(veri: YeniDoktor):
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO Doktorlar (HastaneKlinikId, Unvan, Ad, Soyad, GunlukKapasite, AktifMi, MuayeneYeri)
+            VALUES (%s, %s, %s, %s, %s, 1, %s)
+            """,
+            (veri.hastane_klinik_id, veri.unvan.strip(), veri.ad.strip(), veri.soyad.strip(), veri.gunluk_kapasite, veri.muayene_yeri.strip()),
+        )
+        conn.commit()
+        return {"mesaj": f"{veri.unvan} {veri.ad} {veri.soyad} ({veri.muayene_yeri}) eklendi!"}
     finally:
         conn.close()
