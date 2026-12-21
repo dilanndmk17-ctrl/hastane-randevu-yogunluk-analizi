@@ -49,7 +49,10 @@ Türkiye'nin **81 ili** genelinde hastane, ilçe, poliklinik (`Pol-1`, `Pol-2`, 
 2. **Backend (FastAPI):**
    ```zsh
    cd backend
+   cp .env.example .env   # MSSQL_PASSWORD ve AUTH_SECRET değerlerini doldurun
+   python3 -m venv .venv
    source .venv/bin/activate
+   pip install -r requirements.txt
    uvicorn main:app --reload --host 0.0.0.0 --port 8000
    ```
 3. **Mobil Uygulama (Expo):**
@@ -58,3 +61,4 @@ Türkiye'nin **81 ili** genelinde hastane, ilçe, poliklinik (`Pol-1`, `Pol-2`, 
    npm install
    npx expo start
    ```
+   *(API adresi geliştirme bilgisayarının IP'sinden otomatik algılanır; dilerseniz `EXPO_PUBLIC_API_URL` ile özel adres verebilirsiniz.)*

@@ -41,7 +41,7 @@ VALUES
 (3,4,6),
 (4,2,5);
 
-INSERT INTO Kullancılar (RolId, TcKimlikNo, Ad, Soyad, Email, SifreHash, Telefon)
+INSERT INTO Kullanicilar (RolId, TcKimlikNo, Ad, Soyad, Email, SifreHash, Telefon)
 VALUES
     (1, '11111111111', N'Dilan',  N'Demirkesen', N'dilan@ornek.com',  N'HASH_1234', N'05001112233'),
     (1, '22222222222', N'Ayşe',   N'Yılmaz',     N'ayse@ornek.com',   N'HASH_1234', N'05002223344'),
@@ -459,12 +459,13 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM Ilceler i WHERE i.SehirId = v.SehirId AND i.IlceAdi = v.IlceAdi);
 GO
 
--- 4. vw_DoktorYogunluk VIEW'ını MuayeneYeri + İl/İlçe + Koordinat ile güncelle
+-- 4. vw_DoktorYogunluk VIEW'ını MuayeneYeri + AktifMi + İl/İlçe + Koordinat ile güncelle
 CREATE OR ALTER VIEW vw_DoktorYogunluk AS
 SELECT
     d.DoktorId,
     d.Unvan + N' ' + d.Ad + N' ' + d.Soyad AS DoktorAdi,
     d.MuayeneYeri,
+    d.AktifMi,
     s.SehirId,
     s.SehirAdi,
     i.IlceId,
@@ -479,10 +480,10 @@ SELECT
     k.KlınikAdi,
     d.GunlukKapasite,
     COUNT(r.RandevuId) AS AlinanRandevu,
-    (COUNT(r.RandevuId) * 100) / d.GunlukKapasite AS DolulukYuzdesi,
+    CASE WHEN d.GunlukKapasite = 0 THEN 0 ELSE (COUNT(r.RandevuId) * 100) / d.GunlukKapasite END AS DolulukYuzdesi,
     CASE
-        WHEN (COUNT(r.RandevuId) * 100) / d.GunlukKapasite >= 80 THEN N'Kırmızı'
-        WHEN (COUNT(r.RandevuId) * 100) / d.GunlukKapasite >= 50 THEN N'Turuncu'
+        WHEN d.GunlukKapasite > 0 AND (COUNT(r.RandevuId) * 100) / d.GunlukKapasite >= 80 THEN N'Kırmızı'
+        WHEN d.GunlukKapasite > 0 AND (COUNT(r.RandevuId) * 100) / d.GunlukKapasite >= 50 THEN N'Turuncu'
         ELSE N'Sarı'
     END AS YogunlukRengi,
     AVG(DATEDIFF(MINUTE, r.GercekAlinmaSaati, r.MuayeneBitisSaati)) AS OrtTedaviSuresiDk,
@@ -494,8 +495,27 @@ JOIN Ilceler i ON h.IlceId = i.IlceId
 JOIN Sehirler s ON i.SehirId = s.SehirId
 JOIN Klınikler k ON hk.KlınikId = k.KlınikId
 LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
-GROUP BY d.DoktorId, d.Unvan, d.Ad, d.Soyad, d.MuayeneYeri, s.SehirId, s.SehirAdi, i.IlceId, i.IlceAdi,
+GROUP BY d.DoktorId, d.Unvan, d.Ad, d.Soyad, d.MuayeneYeri, d.AktifMi, s.SehirId, s.SehirAdi, i.IlceId, i.IlceAdi,
          h.HastaneId, h.HastaneAdi, h.ENLEM, h.BOYLAM, s.Enlem, s.Boylam, k.KlınikId, k.KlınikAdi, d.GunlukKapasite;
+GO
+
+-- 4b. vw_IlceYogunluk VIEW'ını gerçek kapasiteye göre güncelle
+CREATE OR ALTER VIEW vw_IlceYogunluk AS
+SELECT
+    s.SehirId,
+    s.SehirAdi,
+    i.IlceId,
+    i.IlceAdi,
+    COUNT(DISTINCT h.HastaneId) AS HastaneSayisi,
+    ISNULL(SUM(d.GunlukKapasite), 0) AS ToplamKapasite,
+    COUNT(r.RandevuId) AS ToplamRandevu
+FROM Ilceler i
+JOIN Sehirler s ON i.SehirId = s.SehirId
+LEFT JOIN HASTANELER h ON i.IlceId = h.IlceId AND h.AktifMi = 1
+LEFT JOIN Hastane_klınkleri hk ON h.HastaneId = hk.HastaneId
+LEFT JOIN Doktorlar d ON hk.Hastane_klınkId = d.HastaneKlinikId AND d.AktifMi = 1
+LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
+GROUP BY s.SehirId, s.SehirAdi, i.IlceId, i.IlceAdi;
 GO
 
 -- 5. Saatlik Yoğunluk VIEW'ı (Hangi saat dilimi daha sakin?)

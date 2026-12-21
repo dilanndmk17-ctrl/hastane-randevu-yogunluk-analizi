@@ -45,8 +45,6 @@ CREATE TABLE roller(
     rolAdi NVARCHAR(30) NOT NULL UNIQUE 
 ); 
 
-SELECT * FROM Klınikler;
-
 CREATE TABLE Kullanicilar (
     KullaniciId INT IDENTITY(1,1) PRIMARY KEY,
     RolId INT NOT NULL REFERENCES roller(rolId), 
@@ -65,7 +63,8 @@ CREATE TABLE Doktorlar (
     Ad NVARCHAR(50) NOT NULL,
     Soyad NVARCHAR(50) NOT NULL,
     GunlukKapasite INT NOT NULL DEFAULT 25,
-    AktifMi BIT NOT NULL DEFAULT 1
+    AktifMi BIT NOT NULL DEFAULT 1,
+    MuayeneYeri NVARCHAR(40) NOT NULL DEFAULT N'Pol-1'
 );
 CREATE TABLE Randevular (
     RandevuId INT IDENTITY(1,1) PRIMARY KEY,
