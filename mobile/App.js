@@ -62,7 +62,6 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Uygulama açılışında SecureStore'dan oturumu geri yükle
   useEffect(() => {
     (async () => {
       const saved = await loadSession();
@@ -137,7 +136,6 @@ export default function App() {
     }
   }, [screen, tarih]);
 
-  // Seçilen doktorun o tarihteki dolu saatlerini çek (#16)
   useEffect(() => {
     if (!seciliDoktor) {
       setDoluSaatler([]);

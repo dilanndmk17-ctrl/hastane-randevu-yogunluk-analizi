@@ -8,14 +8,11 @@ TIME_SLOTS = [
     "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30",
 ]
 
-
 def default_tarih(tarih: Optional[str]) -> str:
     return tarih.strip() if tarih and tarih.strip() else date.today().isoformat()
 
-
 def parse_iso_date(tarih_str: str) -> date:
     return date.fromisoformat(tarih_str.strip())
-
 
 def mesafe_km(lat1, lon1, lat2, lon2) -> float:
     """İki enlem/boylam noktası arasındaki kuş uçuşu mesafeyi km cinsinden döndürür (Haversine)."""
@@ -27,7 +24,6 @@ def mesafe_km(lat1, lon1, lat2, lon2) -> float:
     dl = math.radians(float(lon2) - float(lon1))
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return round(2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a)), 1)
-
 
 def hesapla_oneri_skoru(doluluk_yuzdesi: float, mesafe: float, gecikme_dk: Optional[float] = 0) -> float:
     """

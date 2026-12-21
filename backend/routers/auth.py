@@ -16,7 +16,6 @@ from models import GirisIstegi, GirisYanit, KayitIstegi, MesajYanit
 
 router = APIRouter(prefix="/auth", tags=["Kimlik Doğrulama"])
 
-
 @router.post("/login", response_model=GirisYanit)
 def giris_yap(veri: GirisIstegi):
     """T.C. Kimlik No ve şifre ile giriş yapar, 24 saat geçerli imzalı Bearer Token döndürür."""
@@ -53,7 +52,6 @@ def giris_yap(veri: GirisIstegi):
     ad_soyad = f"{u['Ad']} {u['Soyad']}"
     token = create_token({"uid": u["KullaniciId"], "rol": rol_norm, "ad_soyad": ad_soyad})
     return GirisYanit(token=token, kullanici_id=u["KullaniciId"], ad_soyad=ad_soyad, rol=rol_norm)
-
 
 @router.post("/register", response_model=MesajYanit)
 def kayit_ol(veri: KayitIstegi):

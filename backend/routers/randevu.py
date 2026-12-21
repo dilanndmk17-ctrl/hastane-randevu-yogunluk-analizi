@@ -10,7 +10,6 @@ from utils import TIME_SLOTS, parse_iso_date
 
 router = APIRouter(prefix="/randevular", tags=["Randevular"])
 
-
 def _hasta_randevulari_getir(hasta_id: int) -> list[dict]:
     return run_query(
         """
@@ -37,7 +36,6 @@ def _hasta_randevulari_getir(hasta_id: int) -> list[dict]:
         """,
         (hasta_id,),
     )
-
 
 @router.post("", response_model=MesajYanit)
 def randevu_olustur(veri: RandevuOlustur, user: dict = Depends(require_auth)):
@@ -76,7 +74,6 @@ def randevu_olustur(veri: RandevuOlustur, user: dict = Depends(require_auth)):
     if not doc["DoktorAktifMi"]:
         raise HTTPException(status_code=400, detail="Bu hekim şu an izinli/pasif durumda, randevu alınamaz.")
 
-    # Aynı hasta aynı gün aynı klinikte ikinci aktif randevu alamasın
     ayni_klinik = run_query(
         """
         SELECT COUNT(*) AS Cnt
@@ -90,7 +87,6 @@ def randevu_olustur(veri: RandevuOlustur, user: dict = Depends(require_auth)):
     if ayni_klinik > 0:
         raise HTTPException(status_code=400, detail="Aynı gün aynı klinikte zaten aktif bir randevunuz bulunuyor.")
 
-    # Günlük kapasite kontrolü (iptal edilmemiş tüm randevular kapasiteden sayılır)
     dolu_sayisi = run_query(
         """
         SELECT COUNT(*) AS Cnt
@@ -114,12 +110,10 @@ def randevu_olustur(veri: RandevuOlustur, user: dict = Depends(require_auth)):
     except pymssql.IntegrityError:
         raise HTTPException(status_code=400, detail="Bu doktorun seçilen tarih ve saatinde zaten aktif bir randevusu var!")
 
-
 @router.get("/benim", response_model=list[dict[str, Any]])
 def kendi_randevularim(user: dict = Depends(require_auth)):
     """Giriş yapmış hastanın kendi aktif, tamamlanan ve iptal edilmiş randevularını döndürür."""
     return _hasta_randevulari_getir(user["uid"])
-
 
 @router.get("/hasta/{hasta_id}", response_model=list[dict[str, Any]])
 def hasta_randevulari(hasta_id: int, user: dict = Depends(require_auth)):
@@ -127,7 +121,6 @@ def hasta_randevulari(hasta_id: int, user: dict = Depends(require_auth)):
     if user["uid"] != hasta_id and user["rol"] != "Yönetici":
         raise HTTPException(status_code=403, detail="Başka bir hastanın randevularını görüntüleyemezsiniz.")
     return _hasta_randevulari_getir(hasta_id)
-
 
 @router.patch("/{randevu_id}/iptal", response_model=MesajYanit)
 def randevu_iptal(randevu_id: int, user: dict = Depends(require_auth)):

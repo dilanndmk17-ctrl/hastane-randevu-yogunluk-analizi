@@ -1,5 +1,7 @@
 CREATE DATABASE HastaneRandevuDB;
+
 GO
+
 USE HastaneRandevuDB;
 
 CREATE TABLE Sehirler (
@@ -13,7 +15,7 @@ CREATE TABLE Ilceler(
     IlceId INT IDENTITY (1,1) PRIMARY KEY ,
     SehirId INT NOT NULL,
     IlceAdi NVARCHAR(60) NOT NULL,
-    FOREIGN KEY (SehirId) REFERENCES Sehirler(SehirId) 
+    FOREIGN KEY (SehirId) REFERENCES Sehirler(SehirId)
 );
 
 CREATE TABLE HASTANELER(
@@ -24,7 +26,7 @@ CREATE TABLE HASTANELER(
     TELEFON NVARCHAR(30) NULL,
     ENLEM DECIMAL (9,6) NULL ,
     BOYLAM DECIMAL (9,6) NULL ,
-    AktifMi BIT NOT NULL DEFAULT 1 
+    AktifMi BIT NOT NULL DEFAULT 1
 );
 
 CREATE TABLE Klınikler(
@@ -42,24 +44,24 @@ CREATE TABLE Hastane_klınkleri(
 );
 CREATE TABLE roller(
     rolId INT IDENTITY(1,1) PRIMARY KEY,
-    rolAdi NVARCHAR(30) NOT NULL UNIQUE 
-); 
+    rolAdi NVARCHAR(30) NOT NULL UNIQUE
+);
 
 CREATE TABLE Kullanicilar (
     KullaniciId INT IDENTITY(1,1) PRIMARY KEY,
-    RolId INT NOT NULL REFERENCES roller(rolId), 
-    TcKimlikNo CHAR(11) NOT NULL UNIQUE,             
+    RolId INT NOT NULL REFERENCES roller(rolId),
+    TcKimlikNo CHAR(11) NOT NULL UNIQUE,
     Ad NVARCHAR(50) NOT NULL,
     Soyad NVARCHAR(50) NOT NULL,
     Email NVARCHAR(100) NOT NULL UNIQUE,
-    SifreHash NVARCHAR(255) NOT NULL,   
+    SifreHash NVARCHAR(255) NOT NULL,
     Telefon NVARCHAR(20) NULL,
-    KayitTarihi DATETIME2 NOT NULL DEFAULT GETDATE()   
+    KayitTarihi DATETIME2 NOT NULL DEFAULT GETDATE()
 );
 CREATE TABLE Doktorlar (
     DoktorId INT IDENTITY(1,1) PRIMARY KEY,
     HastaneKlinikId INT NOT NULL REFERENCES Hastane_klınkleri(Hastane_klınkId),
-    Unvan NVARCHAR(40) NOT NULL,  
+    Unvan NVARCHAR(40) NOT NULL,
     Ad NVARCHAR(50) NOT NULL,
     Soyad NVARCHAR(50) NOT NULL,
     GunlukKapasite INT NOT NULL DEFAULT 25,
@@ -68,13 +70,13 @@ CREATE TABLE Doktorlar (
 );
 CREATE TABLE Randevular (
     RandevuId INT IDENTITY(1,1) PRIMARY KEY,
-    HastaId INT NOT NULL REFERENCES Kullanicilar(KullaniciId), 
-    DoktorId INT NOT NULL REFERENCES Doktorlar(DoktorId),    
-    RandevuTarihi DATE NOT NULL,                               
-    
-    ResmiSaat TIME NOT NULL, 
-    GercekAlinmaSaati TIME NULL,   
-    MuayeneBitisSaati TIME NULL,                 
+    HastaId INT NOT NULL REFERENCES Kullanicilar(KullaniciId),
+    DoktorId INT NOT NULL REFERENCES Doktorlar(DoktorId),
+    RandevuTarihi DATE NOT NULL,
+
+    ResmiSaat TIME NOT NULL,
+    GercekAlinmaSaati TIME NULL,
+    MuayeneBitisSaati TIME NULL,
     Durum NVARCHAR(20) NOT NULL DEFAULT N'Aktif'
         CHECK (Durum IN (N'Aktif', N'Tamamlandi', N'Iptal')),
     OlusturmaTarihi DATETIME2 NOT NULL DEFAULT GETDATE()

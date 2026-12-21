@@ -2,27 +2,22 @@
 from typing import Any, Optional
 from pydantic import BaseModel, EmailStr, Field
 
-
 class MesajYanit(BaseModel):
     mesaj: str
-
 
 class DurumYanit(BaseModel):
     durum: str
     mesaj: str
 
-
 class GirisIstegi(BaseModel):
     tc_kimlik_no: str = Field(..., min_length=11, max_length=11, description="11 haneli T.C. Kimlik Numarası")
     sifre: str = Field(..., min_length=1, description="Kullanıcı şifresi")
-
 
 class GirisYanit(BaseModel):
     token: str
     kullanici_id: int
     ad_soyad: str
     rol: str
-
 
 class KayitIstegi(BaseModel):
     tc_kimlik_no: str = Field(..., min_length=11, max_length=11, description="Geçerli 11 haneli T.C. Kimlik Numarası")
@@ -32,12 +27,10 @@ class KayitIstegi(BaseModel):
     sifre: str = Field(..., min_length=8, description="En az 8 karakter, harf ve rakam içermeli")
     telefon: str = "05000000000"
 
-
 class RandevuOlustur(BaseModel):
     doktor_id: int
     randevu_tarihi: str = Field(..., description="YYYY-MM-DD formatında randevu tarihi")
     resmi_saat: str = Field(..., description="HH:MM formatında randevu saati (TIME_SLOTS içinden)")
-
 
 class YeniHastane(BaseModel):
     ilce_id: int
@@ -47,11 +40,9 @@ class YeniHastane(BaseModel):
     enlem: Optional[float] = None
     boylam: Optional[float] = None
 
-
 class YeniHastaneKlinik(BaseModel):
     hastane_id: int
     klinik_id: int
-
 
 class YeniDoktor(BaseModel):
     hastane_klinik_id: int = Field(..., description="Hastane_Klinikleri.HastaneKlinikId değeri (zorunlu)")
@@ -61,10 +52,8 @@ class YeniDoktor(BaseModel):
     muayene_yeri: str = "Pol-1"
     gunluk_kapasite: int = Field(default=10, ge=1, le=100)
 
-
 class OneriYanit(BaseModel):
     oneri: Optional[dict[str, Any]] = None
-
 
 class AdminOzetYanit(BaseModel):
     bugun: dict[str, Any]

@@ -1,20 +1,12 @@
--- ============================================================
--- 02_ornek_veri.sql — Tekrar Çalıştırılabilir Simülasyon Verileri
--- Tarihler dinamik olarak BUGÜN (CAST(GETDATE() AS DATE)) için üretilir.
--- Demo kullanıcı şifreleri gerçek PBKDF2-SHA256 hash olarak eklenir.
--- ============================================================
-
 USE HastaneRandevuDB;
+
 GO
 
--- 1. Roller
 INSERT INTO dbo.Roller (RolAdi)
 SELECT v.RolAdi
 FROM (VALUES (N'Hasta'), (N'Yönetici')) v(RolAdi)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.Roller r WHERE r.RolAdi = v.RolAdi);
-GO
 
--- 2. Bölgeler
 INSERT INTO dbo.Bolgeler (BolgeAdi)
 SELECT v.BolgeAdi
 FROM (VALUES
@@ -22,9 +14,7 @@ FROM (VALUES
     (N'İç Anadolu'), (N'Karadeniz'), (N'Marmara')
 ) v(BolgeAdi)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.Bolgeler b WHERE b.BolgeAdi = v.BolgeAdi);
-GO
 
--- 3. 81 İl
 INSERT INTO dbo.Sehirler (SehirId, SehirAdi, BolgeId, Enlem, Boylam)
 SELECT v.SehirId, v.SehirAdi, b.BolgeId, v.Enlem, v.Boylam
 FROM (VALUES
@@ -112,9 +102,7 @@ FROM (VALUES
 ) v(SehirId, SehirAdi, BolgeAdi, Enlem, Boylam)
 JOIN dbo.Bolgeler b ON b.BolgeAdi = v.BolgeAdi
 WHERE NOT EXISTS (SELECT 1 FROM dbo.Sehirler s WHERE s.SehirId = v.SehirId);
-GO
 
--- 4. İlçeler (81 ile Merkez + Elazığ ve büyük illere ek ilçeler)
 INSERT INTO dbo.Ilceler (SehirId, IlceAdi)
 SELECT s.SehirId, N'Merkez'
 FROM dbo.Sehirler s
@@ -130,9 +118,9 @@ FROM (VALUES
     (44, N'Battalgazi'), (44, N'Yeşilyurt')
 ) v(SehirId, IlceAdi)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.Ilceler i WHERE i.SehirId = v.SehirId AND i.IlceAdi = v.IlceAdi);
+
 GO
 
--- 5. Hastaneler (Elazığ gerçek hastaneleri + tüm illere örnek eğitim araştırma hastanesi)
 DECLARE @ElazigMerkez INT = (SELECT IlceId FROM dbo.Ilceler WHERE SehirId = 23 AND IlceAdi = N'Merkez');
 DECLARE @Kovancilar INT = (SELECT IlceId FROM dbo.Ilceler WHERE SehirId = 23 AND IlceAdi = N'Kovancılar');
 
@@ -152,9 +140,9 @@ FROM dbo.Ilceler i
 JOIN dbo.Sehirler s ON i.SehirId = s.SehirId
 WHERE i.IlceAdi = N'Merkez' AND s.SehirId <> 23
   AND NOT EXISTS (SELECT 1 FROM dbo.Hastaneler h WHERE h.IlceId = i.IlceId AND h.HastaneAdi = s.SehirAdi + N' Eğitim ve Araştırma Hastanesi');
+
 GO
 
--- 6. Klinikler
 INSERT INTO dbo.Klinikler (KlinikAdi, OrtSure)
 SELECT v.KlinikAdi, v.OrtSure
 FROM (VALUES
@@ -164,18 +152,16 @@ FROM (VALUES
     (N'Ortopedi ve Travmatoloji',   30)
 ) v(KlinikAdi, OrtSure)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.Klinikler k WHERE k.KlinikAdi = v.KlinikAdi);
-GO
 
--- 7. Hastane_Klinikleri
 INSERT INTO dbo.Hastane_Klinikleri (HastaneId, KlinikId)
 SELECT h.HastaneId, k.KlinikId
 FROM dbo.Hastaneler h
 CROSS JOIN dbo.Klinikler k
 WHERE k.KlinikAdi IN (N'İç Hastalıkları (Dahiliye)', N'Göz Hastalıkları')
   AND NOT EXISTS (SELECT 1 FROM dbo.Hastane_Klinikleri hk WHERE hk.HastaneId = h.HastaneId AND hk.KlinikId = k.KlinikId);
+
 GO
 
--- 8. Demo Kullanıcılar (PBKDF2-SHA256 hash: Hasta=1234, Yönetici=ADMIN)
 DECLARE @HastaRol INT = (SELECT RolId FROM dbo.Roller WHERE RolAdi = N'Hasta');
 DECLARE @AdminRol INT = (SELECT RolId FROM dbo.Roller WHERE RolAdi = N'Yönetici');
 
@@ -188,9 +174,9 @@ FROM (VALUES
     (@AdminRol, '99999999999', N'Admin',  N'Yönetici',   N'admin@ornek.com',  N'pbkdf2_sha256$de86bdc47febff1a3465a64496691016$71010e130ec9ea85700427c3f5ee457cdde3a2f8986a37a8f51c3076f94f4738', N'05009998877')
 ) v(RolId, Tc, Ad, Soyad, Email, SifreHash, Tel)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.Kullanicilar k WHERE k.TcKimlikNo = v.Tc);
+
 GO
 
--- 9. Doktorlar (Fethi Sekin Dahiliye için Pol-1, Pol-2, Pol-3 + diğer hastaneler)
 DECLARE @FethiDahiliye INT = (
     SELECT hk.HastaneKlinikId
     FROM dbo.Hastane_Klinikleri hk
@@ -224,16 +210,15 @@ JOIN dbo.Ilceler i ON h.IlceId = i.IlceId
 JOIN dbo.Sehirler s ON i.SehirId = s.SehirId
 JOIN dbo.Klinikler k ON hk.KlinikId = k.KlinikId
 WHERE NOT EXISTS (SELECT 1 FROM dbo.Doktorlar d WHERE d.HastaneKlinikId = hk.HastaneKlinikId);
+
 GO
 
--- 10. Dinamik Tarihli Randevular (Bugün: CAST(GETDATE() AS DATE))
 DECLARE @Bugun DATE = CAST(GETDATE() AS DATE);
 DECLARE @Hasta1 INT = (SELECT TOP 1 KullaniciId FROM dbo.Kullanicilar WHERE TcKimlikNo = '11111111111');
 DECLARE @DrPol1 INT = (SELECT TOP 1 DoktorId FROM dbo.Doktorlar WHERE Ad = N'Ahmet' AND Soyad = N'Yılmaz');
 DECLARE @DrPol2 INT = (SELECT TOP 1 DoktorId FROM dbo.Doktorlar WHERE Ad = N'Elif' AND Soyad = N'Demir');
 DECLARE @DrPol3 INT = (SELECT TOP 1 DoktorId FROM dbo.Doktorlar WHERE Ad = N'Kemal' AND Soyad = N'Arslan');
 
--- Pol-1: %80 Kırmızı (8 randevu, +16 dk gecikme)
 IF @DrPol1 IS NOT NULL
 INSERT INTO dbo.Randevular (HastaId, DoktorId, RandevuTarihi, ResmiSaat, GercekAlinmaSaati, MuayeneBitisSaati, Durum)
 SELECT @Hasta1, @DrPol1, @Bugun, v.Saat,
@@ -248,14 +233,12 @@ FROM (VALUES
 ) v(Saat, Durum)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.Randevular r WHERE r.DoktorId = @DrPol1 AND r.RandevuTarihi = @Bugun AND r.ResmiSaat = v.Saat);
 
--- Pol-2: %20 Sarı (2 randevu, zamanında)
 IF @DrPol2 IS NOT NULL
 INSERT INTO dbo.Randevular (HastaId, DoktorId, RandevuTarihi, ResmiSaat, GercekAlinmaSaati, MuayeneBitisSaati, Durum)
 SELECT @Hasta1, @DrPol2, @Bugun, v.Saat, v.Saat, DATEADD(MINUTE, 22, v.Saat), N'Tamamlandi'
 FROM (VALUES (CAST('09:00' AS TIME)), (CAST('10:00' AS TIME))) v(Saat)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.Randevular r WHERE r.DoktorId = @DrPol2 AND r.RandevuTarihi = @Bugun AND r.ResmiSaat = v.Saat);
 
--- Pol-3: %60 Turuncu (6 randevu, +9 dk gecikme)
 IF @DrPol3 IS NOT NULL
 INSERT INTO dbo.Randevular (HastaId, DoktorId, RandevuTarihi, ResmiSaat, GercekAlinmaSaati, MuayeneBitisSaati, Durum)
 SELECT @Hasta1, @DrPol3, @Bugun, v.Saat, DATEADD(MINUTE, 9, v.Saat), DATEADD(MINUTE, 36, v.Saat), N'Tamamlandi'
@@ -265,7 +248,6 @@ FROM (VALUES
 ) v(Saat)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.Randevular r WHERE r.DoktorId = @DrPol3 AND r.RandevuTarihi = @Bugun AND r.ResmiSaat = v.Saat);
 
--- Diğer 81 il hekimleri için çeşitli yoğunluklar
 ;WITH Saatler AS (
     SELECT 1 AS Sira, CAST('09:00' AS TIME) AS Saat UNION ALL
     SELECT 2, '09:30' UNION ALL SELECT 3, '10:00' UNION ALL SELECT 4, '10:30' UNION ALL
@@ -285,11 +267,9 @@ WHERE d.DoktorId NOT IN (ISNULL(@DrPol1, -1), ISNULL(@DrPol2, -1), ISNULL(@DrPol
       WHERE r.DoktorId = d.DoktorId AND r.RandevuTarihi = @Bugun AND r.ResmiSaat = st.Saat
   );
 
--- 11. Örnek Favoriler
 IF @Hasta1 IS NOT NULL AND @DrPol1 IS NOT NULL
 INSERT INTO dbo.Favoriler (KullaniciId, DoktorId)
 SELECT @Hasta1, v.DoktorId
 FROM (VALUES (@DrPol1), (@DrPol2)) v(DoktorId)
 WHERE v.DoktorId IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM dbo.Favoriler f WHERE f.KullaniciId = @Hasta1 AND f.DoktorId = v.DoktorId);
-GO

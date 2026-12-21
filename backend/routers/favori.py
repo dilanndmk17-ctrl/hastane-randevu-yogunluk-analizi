@@ -8,7 +8,6 @@ from models import MesajYanit
 
 router = APIRouter(prefix="/favoriler", tags=["Favoriler"])
 
-
 @router.get("", response_model=list[dict[str, Any]])
 def favorileri_getir(user: dict = Depends(require_auth)):
     """Giriş yapmış kullanıcının favori hekimlerini döndürür."""
@@ -28,7 +27,6 @@ def favorileri_getir(user: dict = Depends(require_auth)):
         (user["uid"],),
     )
 
-
 @router.post("/{doktor_id}", response_model=MesajYanit)
 def favori_ekle(doktor_id: int, user: dict = Depends(require_auth)):
     """Belirtilen hekimi kullanıcının favorilerine ekler."""
@@ -43,7 +41,6 @@ def favori_ekle(doktor_id: int, user: dict = Depends(require_auth)):
     except pymssql.IntegrityError:
         return MesajYanit(mesaj="Bu hekim zaten favorilerinizde.")
     return MesajYanit(mesaj="Hekim favorilerinize eklendi.")
-
 
 @router.delete("/{doktor_id}", response_model=MesajYanit)
 def favori_sil(doktor_id: int, user: dict = Depends(require_auth)):

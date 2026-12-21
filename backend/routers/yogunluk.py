@@ -7,7 +7,6 @@ from utils import default_tarih, hesapla_oneri_skoru, mesafe_km
 
 router = APIRouter(tags=["Yoğunluk & Akıllı Öneri"])
 
-
 def doktor_yogunluk_sorgula(
     secili_tarih: str,
     sadece_aktif: bool = True,
@@ -31,12 +30,10 @@ def doktor_yogunluk_sorgula(
         tuple(params),
     )
 
-
 @router.get("/yogunluk/iller", response_model=list[dict[str, Any]])
 def il_yogunluklari():
     """Bugünkü il bazlı toplam kapasite ve doluluk özetini döndürür."""
     return run_query("SELECT * FROM dbo.vw_IlYogunluk ORDER BY DolulukYuzdesi DESC, SehirAdi")
-
 
 @router.get("/yogunluk/ilceler/{sehir_id}", response_model=list[dict[str, Any]])
 def ilce_yogunluklari(sehir_id: int, tarih: Optional[str] = Query(default=None)):
@@ -46,7 +43,6 @@ def ilce_yogunluklari(sehir_id: int, tarih: Optional[str] = Query(default=None))
         (default_tarih(tarih), sehir_id),
     )
 
-
 @router.get("/yogunluk/doktorlar", response_model=list[dict[str, Any]])
 def doktor_yogunluklari(
     tarih: Optional[str] = Query(default=None),
@@ -54,7 +50,6 @@ def doktor_yogunluklari(
 ):
     """Aktif hekimlerin belirtilen tarihteki Pol-1/2/3 doluluk, tedavi süresi ve sapma verilerini döndürür."""
     return doktor_yogunluk_sorgula(default_tarih(tarih), sadece_aktif=True, sehir_id=sehir_id)
-
 
 @router.get("/yogunluk/saatlik/{klinik_id}", response_model=list[dict[str, Any]])
 def saatlik_yogunluk(klinik_id: int, tarih: Optional[str] = Query(default=None)):
@@ -85,7 +80,6 @@ def saatlik_yogunluk(klinik_id: int, tarih: Optional[str] = Query(default=None))
         """,
         (klinik_id, default_tarih(tarih)),
     )
-
 
 @router.get("/oneri/{sehir_id}/{klinik_id}", response_model=OneriYanit)
 def akilli_oneri(

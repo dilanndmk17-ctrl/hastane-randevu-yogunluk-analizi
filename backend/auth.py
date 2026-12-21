@@ -24,13 +24,11 @@ if not _env_secret:
 else:
     AUTH_SECRET = _env_secret
 
-TOKEN_TTL_SECONDS = 60 * 60 * 24  # 24 saat
+TOKEN_TTL_SECONDS = 60 * 60 * 24
 
-# Bellek içi giriş deneme limiti: aynı T.C. için 5 hatalı denemede 5 dk bekleme
 MAX_LOGIN_ATTEMPTS = 5
 LOCKOUT_SECONDS = 5 * 60
 _login_attempts: dict[str, dict] = {}
-
 
 def check_login_rate_limit(tc: str) -> None:
     rec = _login_attempts.get(tc)
@@ -45,7 +43,6 @@ def check_login_rate_limit(tc: str) -> None:
             detail=f"Çok fazla hatalı giriş denemesi. Lütfen {kalan_sn} saniye sonra tekrar deneyin.",
         )
 
-
 def record_failed_login(tc: str) -> None:
     now = time.time()
     rec = _login_attempts.get(tc, {"count": 0, "locked_until": 0})
@@ -56,10 +53,8 @@ def record_failed_login(tc: str) -> None:
         rec["locked_until"] = now + LOCKOUT_SECONDS
     _login_attempts[tc] = rec
 
-
 def clear_login_attempts(tc: str) -> None:
     _login_attempts.pop(tc, None)
-
 
 def validate_tc_kimlik(tc: str) -> bool:
     """T.C. Kimlik Numarası 11 hane, ilk hane 0 olamaz, 10. ve 11. hane algoritma kontrolü."""
@@ -73,7 +68,6 @@ def validate_tc_kimlik(tc: str) -> bool:
     d11 = sum(digits[:10]) % 10
     return digits[9] == d10 and digits[10] == d11
 
-
 def validate_password_strength(password: str) -> None:
     pwd = password.strip()
     has_letter = any(ch.isalpha() for ch in pwd)
@@ -84,12 +78,10 @@ def validate_password_strength(password: str) -> None:
             detail="Şifre en az 8 karakter olmalı ve en az bir harf ile bir rakam içermelidir.",
         )
 
-
 def hash_password(plain_password: str) -> str:
     salt = secrets.token_hex(16)
     dk = hashlib.pbkdf2_hmac("sha256", plain_password.encode("utf-8"), bytes.fromhex(salt), 120_000)
     return f"pbkdf2_sha256${salt}${dk.hex()}"
-
 
 def verify_password(plain_password: str, stored_hash: str) -> tuple[bool, bool]:
     """(eslesti_mi, yeniden_hashlenmeli_mi) döndürür."""
@@ -102,17 +94,14 @@ def verify_password(plain_password: str, stored_hash: str) -> tuple[bool, bool]:
         _, salt_hex, expected_hex = parts
         dk = hashlib.pbkdf2_hmac("sha256", plain_password.encode("utf-8"), bytes.fromhex(salt_hex), 120_000)
         return hmac.compare_digest(dk.hex(), expected_hex), False
-    # Geriye dönük geçici uyumluluk: eski HASH_1234 / düz metin kayıtları ilk başarılı girişte PBKDF2'ye yükseltilir.
     legacy_ok = stored_hash in (plain_password, f"HASH_{plain_password}", f"HASH_{plain_password.upper()}")
     return legacy_ok, legacy_ok
-
 
 def create_token(payload: dict) -> str:
     body = {**payload, "exp": int(time.time()) + TOKEN_TTL_SECONDS}
     b64 = base64.urlsafe_b64encode(json.dumps(body, ensure_ascii=False).encode("utf-8")).decode("ascii")
     sig = hmac.new(AUTH_SECRET.encode("utf-8"), b64.encode("ascii"), hashlib.sha256).hexdigest()
     return f"{b64}.{sig}"
-
 
 def decode_token(token: str) -> dict:
     try:
@@ -127,12 +116,10 @@ def decode_token(token: str) -> dict:
         raise HTTPException(status_code=401, detail="Oturum süreniz doldu, lütfen tekrar giriş yapın.")
     return data
 
-
 def require_auth(authorization: Optional[str] = Header(default=None)) -> dict:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Bu işlem için giriş yapmanız gerekiyor.")
     return decode_token(authorization.split(" ", 1)[1].strip())
-
 
 def require_admin(user: dict = Depends(require_auth)) -> dict:
     if user.get("rol") != "Yönetici":

@@ -1,5 +1,7 @@
 USE HastaneRandevuDB;
+
 GO
+
 INSERT INTO roller(rolAdi)
 VALUES
 ('hasta'),
@@ -51,14 +53,13 @@ VALUES
 INSERT INTO Doktorlar (HastaneKlinikId, Unvan, Ad, Soyad, GunlukKapasite, AktifMi)
 VALUES
     (1, N'Uzm. Dr.',  N'Ahmet',  N'Yılmaz', 10, 1),
-    (1, N'Doç. Dr.',  N'Elif',   N'Demir',  10, 1), 
+    (1, N'Doç. Dr.',  N'Elif',   N'Demir',  10, 1),
     (3, N'Prof. Dr.', N'Murat',  N'Kaya',   12, 1),
     (4, N'Uzm. Dr.',  N'Zeynep', N'Çelik',  15, 1);
 
-
 INSERT INTO Randevular (HastaId,DoktorId, RandevuTarihi, ResmiSaat, GercekAlinmaSaati, MuayeneBitisSaati, Durum)
 VALUES
-   
+
     (1, 1, '2026-12-24', '09:00', '09:15', '09:50', N'Tamamlandi'),
     (2, 1, '2026-12-24', '09:30', '09:48', '10:25', N'Tamamlandi'),
     (3, 1, '2026-12-24', '10:00', '10:20', '10:55', N'Tamamlandi'),
@@ -66,7 +67,7 @@ VALUES
     (2, 1, '2026-12-24', '11:00', NULL,    NULL,    N'Aktif'),
     (3, 1, '2026-12-24', '11:30', NULL,    NULL,    N'Aktif'),
     (1, 1, '2026-12-24', '13:30', NULL,    NULL,    N'Aktif'),
-    (2, 1, '2026-12-24', '14:00', NULL,    NULL,    N'Aktif'),  
+    (2, 1, '2026-12-24', '14:00', NULL,    NULL,    N'Aktif'),
 
         (1, 3, '2026-12-24', '09:30', '09:38', '10:08', N'Tamamlandi'),
     (2, 3, '2026-12-24', '10:30', '10:40', '11:10', N'Tamamlandi'),
@@ -75,8 +76,8 @@ VALUES
     (2, 4, '2026-12-24', '15:00', '14:56', '15:20', N'Tamamlandi');
 
 USE HastaneRandevuDB;
-GO
 
+GO
 
 SELECT
     h.HastaneAdi,
@@ -101,7 +102,6 @@ GROUP BY h.HastaneAdi, k.KlınikAdi, d.Unvan, d.Ad, d.Soyad, d.GunlukKapasite
 ORDER BY DolulukYuzdesi DESC;
 
 USE HastaneRandevuDB;
-
 
 INSERT INTO Sehirler (SehirId, SehirAdi, Bolge, Enlem, Boylam)
 SELECT v.SehirId, v.SehirAdi, v.Bolge, v.Enlem, v.Boylam
@@ -189,47 +189,36 @@ FROM (VALUES
     (81, N'Düzce',          N'Karadeniz',         40.843849, 31.156540)
 ) AS v(SehirId, SehirAdi, Bolge, Enlem, Boylam)
 WHERE NOT EXISTS (SELECT 1 FROM Sehirler s WHERE s.SehirId = v.SehirId);
+
 GO
 
 SELECT COUNT(*) AS ToplamSehirSayisi FROM Sehirler;
+
 GO
+
 USE HastaneRandevuDB;
+
 GO
 
--- ============================================================
--- 1. 81 İLİN TAMAMINA OTOMATİK MERKEZ İLÇE & ÖRNEK HASTANE
--- ============================================================
-
--- Henüz ilçesi olmayan 76 ile 'Merkez' ilçesi ekle
 INSERT INTO Ilceler (SehirId, IlceAdi)
 SELECT s.SehirId, N'Merkez'
 FROM Sehirler s
 WHERE NOT EXISTS (SELECT 1 FROM Ilceler i WHERE i.SehirId = s.SehirId);
-GO
 
--- Henüz hastanesi olmayan ilçelere örnek Devlet/Şehir Hastanesi ekle
 INSERT INTO HASTANELER (IlceId, HastaneAdi, Adres, TELEFON, ENLEM, BOYLAM, AktifMi)
 SELECT i.IlceId, s.SehirAdi + N' Eğitim ve Araştırma Hastanesi', s.SehirAdi + N' Merkez', N'0000 000 00 00', s.Enlem, s.Boylam, 1
 FROM Ilceler i
 JOIN Sehirler s ON i.SehirId = s.SehirId
 WHERE i.IlceAdi = N'Merkez'
   AND NOT EXISTS (SELECT 1 FROM HASTANELER h WHERE h.IlceId = i.IlceId);
-GO
 
--- ============================================================
--- 2. ÇİFTE RANDEVU KORUMASI (İPTAL EDİLİNCE SAAT TEKRAR AÇILIR)
--- ============================================================
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_Doktor_Tarih_Saat_Aktif')
 CREATE UNIQUE INDEX UX_Doktor_Tarih_Saat_Aktif
 ON Randevular (DoktorId, RandevuTarihi, ResmiSaat)
 WHERE Durum <> N'Iptal';
+
 GO
 
--- ============================================================
--- 3. FİGMA 5 DETAY EKRANI İÇİN HAZIR ANALİZ VIEW'LARI
--- ============================================================
-
--- DETAY 1: İl Bazlı Yoğunluk Analizi
 CREATE OR ALTER VIEW vw_IlYogunluk AS
 SELECT
     s.SehirId,
@@ -251,9 +240,9 @@ LEFT JOIN Hastane_klınkleri hk ON h.HastaneId = hk.HastaneId
 LEFT JOIN Doktorlar d ON hk.Hastane_klınkId = d.HastaneKlinikId
 LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
 GROUP BY s.SehirId, s.SehirAdi, s.Bolge, s.Enlem, s.Boylam;
+
 GO
 
--- DETAY 2: İlçe Bazlı Yoğunluk Analizi
 CREATE OR ALTER VIEW vw_IlceYogunluk AS
 SELECT
     s.SehirId,
@@ -269,9 +258,9 @@ LEFT JOIN Hastane_klınkleri hk ON h.HastaneId = hk.HastaneId
 LEFT JOIN Doktorlar d ON hk.Hastane_klınkId = d.HastaneKlinikId
 LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
 GROUP BY s.SehirId, s.SehirAdi, i.IlceId, i.IlceAdi;
+
 GO
 
--- DETAY 3: Klinik Günlük Yoğunluk Tahmini
 CREATE OR ALTER VIEW vw_KlinikGunlukYogunluk AS
 SELECT
     k.KlınikId,
@@ -285,9 +274,9 @@ JOIN Hastane_klınkleri hk ON k.KlınikId = hk.KlınikId
 JOIN Doktorlar d ON hk.Hastane_klınkId = d.HastaneKlinikId
 JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
 GROUP BY k.KlınikId, k.KlınikAdi, k.OTM_SURE, r.RandevuTarihi;
+
 GO
 
--- DETAY 4: Hastane & Poliklinik Karşılaştırması
 CREATE OR ALTER VIEW vw_HastaneKlinikYogunluk AS
 SELECT
     h.HastaneId,
@@ -308,8 +297,8 @@ JOIN Klınikler k ON hk.KlınikId = k.KlınikId
 LEFT JOIN Doktorlar d ON hk.Hastane_klınkId = d.HastaneKlinikId
 LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
 GROUP BY h.HastaneId, h.HastaneAdi, h.IlceId, h.ENLEM, h.BOYLAM, k.KlınikId, k.KlınikAdi, hk.GUNLUK_KAP;
-GO
 
+GO
 
 CREATE OR ALTER VIEW vw_DoktorYogunluk AS
 SELECT
@@ -335,13 +324,14 @@ JOIN HASTANELER h ON hk.HastaneId = h.HastaneId
 JOIN Klınikler k ON hk.KlınikId = k.KlınikId
 LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
 GROUP BY d.DoktorId, d.Unvan, d.Ad, d.Soyad, h.HastaneId, h.HastaneAdi, k.KlınikId, k.KlınikAdi, d.GunlukKapasite;
+
 GO
 
 SELECT * FROM vw_DoktorYogunluk ORDER BY DolulukYuzdesi DESC;
 
 USE HastaneRandevuDB;
-GO
 
+GO
 
 INSERT INTO Hastane_klınkleri (HastaneId, KlınikId, GUNLUK_KAP)
 SELECT h.HastaneId, k.KlınikId, 10
@@ -352,7 +342,6 @@ WHERE k.KlınikId IN (1, 2)
       SELECT 1 FROM Hastane_klınkleri hk
       WHERE hk.HastaneId = h.HastaneId AND hk.KlınikId = k.KlınikId
   );
-
 
 INSERT INTO Doktorlar (HastaneKlinikId, Unvan, Ad, Soyad, GunlukKapasite, AktifMi)
 SELECT
@@ -369,7 +358,6 @@ JOIN Sehirler s ON i.SehirId = s.SehirId
 WHERE NOT EXISTS (
     SELECT 1 FROM Doktorlar d WHERE d.HastaneKlinikId = hk.Hastane_klınkId
 );
-
 
 ;WITH Saatler AS (
     SELECT 1 AS Sira, CAST('09:00' AS TIME) AS Saat UNION ALL
@@ -399,6 +387,7 @@ WHERE NOT EXISTS (
       AND r.RandevuTarihi = '2026-12-24'
       AND r.ResmiSaat = st.Saat
 );
+
 GO
 
 SELECT TOP 10 SehirAdi, DolulukYuzdesi, ToplamRandevu
@@ -406,23 +395,23 @@ FROM vw_IlYogunluk
 ORDER BY DolulukYuzdesi DESC;
 
 USE HastaneRandevuDB;
+
 GO
 
--- 1. Doktorlar tablosuna MuayeneYeri (Pol-1, Pol-2, Pol-3) kolonu ekle
 IF COL_LENGTH('Doktorlar', 'MuayeneYeri') IS NULL
     ALTER TABLE Doktorlar ADD MuayeneYeri NVARCHAR(40) NOT NULL DEFAULT N'Pol-1';
+
 GO
 
--- 2. Fethi Sekin Dahiliye için Pol-1 (Kırmızı), Pol-2 (Sarı), Pol-3 (Turuncu) kur
 UPDATE Doktorlar SET MuayeneYeri = N'Pol-1' WHERE DoktorId = 1;
 UPDATE Doktorlar SET MuayeneYeri = N'Pol-2' WHERE DoktorId = 2;
 
 IF NOT EXISTS (SELECT 1 FROM Doktorlar WHERE Ad = N'Kemal' AND Soyad = N'Arslan')
 INSERT INTO Doktorlar (HastaneKlinikId, Unvan, Ad, Soyad, GunlukKapasite, AktifMi, MuayeneYeri)
 VALUES (1, N'Uzm. Dr.', N'Kemal', N'Arslan', 10, 1, N'Pol-3');
+
 GO
 
--- Pol-2 (Elif Demir) için 2 sakin randevu (%20 Sarı)
 INSERT INTO Randevular (HastaId, DoktorId, RandevuTarihi, ResmiSaat, GercekAlinmaSaati, MuayeneBitisSaati, Durum)
 SELECT 1, 2, '2026-12-24', s.Saat, s.Gercek, s.Bitis, N'Tamamlandi'
 FROM (VALUES
@@ -433,7 +422,6 @@ WHERE NOT EXISTS (
     SELECT 1 FROM Randevular r WHERE r.DoktorId = 2 AND r.RandevuTarihi = '2026-12-24' AND r.ResmiSaat = s.Saat
 );
 
--- Pol-3 (Kemal Arslan) için 6 orta yoğun randevu (%60 Turuncu)
 DECLARE @KemalId INT = (SELECT TOP 1 DoktorId FROM Doktorlar WHERE Ad = N'Kemal' AND Soyad = N'Arslan');
 IF @KemalId IS NOT NULL
 INSERT INTO Randevular (HastaId, DoktorId, RandevuTarihi, ResmiSaat, GercekAlinmaSaati, MuayeneBitisSaati, Durum)
@@ -445,9 +433,9 @@ FROM (VALUES
 WHERE NOT EXISTS (
     SELECT 1 FROM Randevular r WHERE r.DoktorId = @KemalId AND r.RandevuTarihi = '2026-12-24' AND r.ResmiSaat = s.Saat
 );
+
 GO
 
--- 3. Büyük illere ek ilçeler ekle
 INSERT INTO Ilceler (SehirId, IlceAdi)
 SELECT v.SehirId, v.IlceAdi
 FROM (VALUES
@@ -457,9 +445,9 @@ FROM (VALUES
     (44, N'Battalgazi'), (44, N'Yeşilyurt')
 ) v(SehirId, IlceAdi)
 WHERE NOT EXISTS (SELECT 1 FROM Ilceler i WHERE i.SehirId = v.SehirId AND i.IlceAdi = v.IlceAdi);
+
 GO
 
--- 4. vw_DoktorYogunluk VIEW'ını MuayeneYeri + AktifMi + İl/İlçe + Koordinat ile güncelle
 CREATE OR ALTER VIEW vw_DoktorYogunluk AS
 SELECT
     d.DoktorId,
@@ -497,9 +485,9 @@ JOIN Klınikler k ON hk.KlınikId = k.KlınikId
 LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
 GROUP BY d.DoktorId, d.Unvan, d.Ad, d.Soyad, d.MuayeneYeri, d.AktifMi, s.SehirId, s.SehirAdi, i.IlceId, i.IlceAdi,
          h.HastaneId, h.HastaneAdi, h.ENLEM, h.BOYLAM, s.Enlem, s.Boylam, k.KlınikId, k.KlınikAdi, d.GunlukKapasite;
+
 GO
 
--- 4b. vw_IlceYogunluk VIEW'ını gerçek kapasiteye göre güncelle
 CREATE OR ALTER VIEW vw_IlceYogunluk AS
 SELECT
     s.SehirId,
@@ -516,9 +504,9 @@ LEFT JOIN Hastane_klınkleri hk ON h.HastaneId = hk.HastaneId
 LEFT JOIN Doktorlar d ON hk.Hastane_klınkId = d.HastaneKlinikId AND d.AktifMi = 1
 LEFT JOIN Randevular r ON d.DoktorId = r.DoktorId AND r.Durum <> N'Iptal'
 GROUP BY s.SehirId, s.SehirAdi, i.IlceId, i.IlceAdi;
+
 GO
 
--- 5. Saatlik Yoğunluk VIEW'ı (Hangi saat dilimi daha sakin?)
 CREATE OR ALTER VIEW vw_SaatlikYogunluk AS
 SELECT
     k.KlınikId,
@@ -540,19 +528,13 @@ GROUP BY k.KlınikId, k.KlınikAdi,
         WHEN DATEPART(HOUR, r.ResmiSaat) < 13 THEN N'11:00 - 13:00 (Öğle)'
         ELSE N'13:30 - 16:00 (Öğleden Sonra)'
     END;
+
 GO
 
-
-
--- ============================================================
--- BÖLÜM: TEKRAR ÇALIŞTIRILABİLİR MİGRASYON (A.1 - A.7)
--- Mevcut veritabanını PascalCase, 3NF (Bolgeler, Favoriler),
--- tekrarsız kayıtlar, indeksler ve tarihli TVF'lere yükseltir.
--- ============================================================
 USE HastaneRandevuDB;
+
 GO
 
--- A.1 Tablo ve Kolon Yeniden Adlandırma (sp_rename)
 IF OBJECT_ID(N'dbo.Klınikler', N'U') IS NOT NULL
     EXEC sp_rename N'dbo.Klınikler', N'Klinikler';
 IF COL_LENGTH(N'dbo.Klinikler', N'KlınikId') IS NOT NULL
@@ -586,9 +568,9 @@ IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Hastaneler
     EXEC sp_rename N'dbo.Hastaneler.ENLEM', N'Enlem', N'COLUMN';
 IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Hastaneler') AND name = N'BOYLAM' COLLATE Latin1_General_CS_AS)
     EXEC sp_rename N'dbo.Hastaneler.BOYLAM', N'Boylam', N'COLUMN';
+
 GO
 
--- A.2 Tekrar Eden İlçe ve Hastane Kayıtlarını Temizle (FK'leri en küçük Id'ye taşı, fazlaları sil)
 ;WITH IlceMap AS (
     SELECT IlceId, MIN(IlceId) OVER (PARTITION BY SehirId, IlceAdi) AS KeepId
     FROM dbo.Ilceler
@@ -651,9 +633,9 @@ IF NOT EXISTS (SELECT 1 FROM sys.key_constraints WHERE name = N'UQ_Ilceler_Sehir
     ALTER TABLE dbo.Ilceler ADD CONSTRAINT UQ_Ilceler_Sehir_Ad UNIQUE (SehirId, IlceAdi);
 IF NOT EXISTS (SELECT 1 FROM sys.key_constraints WHERE name = N'UQ_Hastaneler_Ilce_Ad')
     ALTER TABLE dbo.Hastaneler ADD CONSTRAINT UQ_Hastaneler_Ilce_Ad UNIQUE (IlceId, HastaneAdi);
+
 GO
 
--- A.3 Favoriler Tablosu
 IF OBJECT_ID(N'dbo.Favoriler', N'U') IS NULL
 CREATE TABLE dbo.Favoriler (
     FavoriId INT IDENTITY(1,1) PRIMARY KEY,
@@ -662,9 +644,9 @@ CREATE TABLE dbo.Favoriler (
     EklenmeTarihi DATETIME2 NOT NULL DEFAULT GETDATE(),
     CONSTRAINT UQ_Favoriler_Kullanici_Doktor UNIQUE (KullaniciId, DoktorId)
 );
+
 GO
 
--- A.4 Kapasite Tutarlılığı: Hastane_Klinikleri.GunlukKap kolonunu kaldır (tek kaynak Doktorlar.GunlukKapasite)
 IF COL_LENGTH('dbo.Hastane_Klinikleri', 'GunlukKap') IS NOT NULL
 BEGIN
     DECLARE @dfName NVARCHAR(200);
@@ -675,9 +657,9 @@ BEGIN
     IF @dfName IS NOT NULL EXEC(N'ALTER TABLE dbo.Hastane_Klinikleri DROP CONSTRAINT ' + @dfName);
     ALTER TABLE dbo.Hastane_Klinikleri DROP COLUMN GunlukKap;
 END
+
 GO
 
--- A.6 Bolgeler Lookup Tablosu (3NF Normalizasyon)
 IF OBJECT_ID(N'dbo.Bolgeler', N'U') IS NULL
 CREATE TABLE dbo.Bolgeler (
     BolgeId INT IDENTITY(1,1) PRIMARY KEY,
@@ -697,4 +679,3 @@ BEGIN
     EXEC(N'ALTER TABLE dbo.Sehirler ALTER COLUMN BolgeId INT NOT NULL');
     EXEC(N'ALTER TABLE dbo.Sehirler DROP COLUMN Bolge');
 END
-GO

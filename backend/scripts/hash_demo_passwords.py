@@ -5,7 +5,6 @@ from pathlib import Path
 import secrets
 import pymssql
 
-
 def load_env():
     env_path = Path(__file__).resolve().parents[1] / ".env"
     if not env_path.exists():
@@ -17,12 +16,10 @@ def load_env():
         k, v = line.split("=", 1)
         os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
-
 def hash_password(plain: str) -> str:
     salt = secrets.token_hex(16)
     dk = hashlib.pbkdf2_hmac("sha256", plain.encode("utf-8"), bytes.fromhex(salt), 120_000)
     return f"pbkdf2_sha256${salt}${dk.hex()}"
-
 
 def main():
     load_env()
@@ -53,7 +50,6 @@ def main():
     finally:
         conn.close()
     print(f"Güncellenen kullanıcı şifresi sayısı: {updated}")
-
 
 if __name__ == "__main__":
     main()

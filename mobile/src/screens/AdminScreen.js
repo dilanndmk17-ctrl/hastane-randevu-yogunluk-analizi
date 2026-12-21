@@ -17,14 +17,12 @@ export default function AdminScreen({
 }) {
   const [adminAddTab, setAdminAddTab] = useState('doktor');
 
-  // Hastane ekleme için dinamik İl / İlçe seçimi (sabit ilce_id: 1 kaldırıldı!)
   const [formSehir, setFormSehir] = useState(null);
   const [formIlceler, setFormIlceler] = useState([]);
   const [formIlce, setFormIlce] = useState(null);
   const [yeniHastaneAdi, setYeniHastaneAdi] = useState('');
   const [yeniHastaneAdres, setYeniHastaneAdres] = useState('');
 
-  // Hekim ekleme için dinamik Hastane + Bölüm (HastaneKlinikId) seçimi
   const [hastaneKlinikleri, setHastaneKlinikleri] = useState([]);
   const [seciliHK, setSeciliHK] = useState(null);
   const [yeniDrAd, setYeniDrAd] = useState('');

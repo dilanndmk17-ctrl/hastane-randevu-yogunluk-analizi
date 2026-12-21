@@ -5,7 +5,6 @@ from pathlib import Path
 from fastapi import HTTPException
 import pymssql
 
-
 def load_env_file() -> None:
     env_path = Path(__file__).resolve().parent / ".env"
     if not env_path.exists():
@@ -17,9 +16,7 @@ def load_env_file() -> None:
         key, val = line.split("=", 1)
         os.environ.setdefault(key.strip(), val.strip().strip('"').strip("'"))
 
-
 load_env_file()
-
 
 def get_connection():
     password = os.getenv("MSSQL_PASSWORD")
@@ -39,7 +36,6 @@ def get_connection():
         )
     except pymssql.Error as exc:
         raise HTTPException(status_code=503, detail=f"Veritabanına bağlanılamadı: {exc}")
-
 
 @contextmanager
 def db_cursor(commit: bool = False):
@@ -64,12 +60,10 @@ def db_cursor(commit: bool = False):
     finally:
         conn.close()
 
-
 def run_query(sql: str, params: tuple = ()) -> list[dict]:
     with db_cursor(commit=False) as cursor:
         cursor.execute(sql, params)
         return cursor.fetchall()
-
 
 def execute_write(sql: str, params: tuple = ()) -> int:
     with db_cursor(commit=True) as cursor:

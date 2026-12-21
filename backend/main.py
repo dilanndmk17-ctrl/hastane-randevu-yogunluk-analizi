@@ -14,7 +14,6 @@ app = FastAPI(
     version="2.0.0",
 )
 
-# CORS kökenleri .env'den okunur (varsayılan: yerel Expo/Web geliştirme portları)
 _raw_origins = os.getenv(
     "CORS_ORIGINS",
     "http://localhost:8081,http://localhost:19006,http://127.0.0.1:8081,http://127.0.0.1:19006",
@@ -35,7 +34,6 @@ app.include_router(yogunluk.router)
 app.include_router(randevu.router)
 app.include_router(favori.router)
 app.include_router(admin.router)
-
 
 @app.get("/", response_model=DurumYanit, tags=["Sistem"])
 def ana_sayfa():

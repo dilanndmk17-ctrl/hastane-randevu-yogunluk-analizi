@@ -10,7 +10,6 @@ from utils import default_tarih
 
 router = APIRouter(prefix="/admin", tags=["Yönetici Paneli"])
 
-
 @router.get("/ozet", response_model=AdminOzetYanit)
 def admin_ozet(
     tarih: Optional[str] = Query(default=None, description="YYYY-MM-DD rapor tarihi (varsayılan: bugün)"),
@@ -81,7 +80,6 @@ def admin_ozet(
         yuk_dengeleme_uyarilari=uyarilar[:5],
     )
 
-
 @router.patch("/doktorlar/{doktor_id}/durum", response_model=MesajYanit)
 def doktor_durum_degistir(doktor_id: int, _admin: dict = Depends(require_admin)):
     """Hekimin çalışma durumunu (Aktif / İzinli) değiştirir."""
@@ -92,7 +90,6 @@ def doktor_durum_degistir(doktor_id: int, _admin: dict = Depends(require_admin))
     if affected == 0:
         raise HTTPException(status_code=404, detail="Hekim bulunamadı.")
     return MesajYanit(mesaj="Hekim çalışma durumu güncellendi!")
-
 
 @router.post("/hastaneler", response_model=MesajYanit)
 def hastane_ekle(veri: YeniHastane, _admin: dict = Depends(require_admin)):
@@ -124,7 +121,6 @@ def hastane_ekle(veri: YeniHastane, _admin: dict = Depends(require_admin)):
     except pymssql.IntegrityError:
         raise HTTPException(status_code=400, detail="Bu ilçede aynı isimde bir hastane zaten kayıtlı.")
 
-
 @router.get("/hastane-klinikleri", response_model=list[dict[str, Any]])
 def hastane_klinikleri_listele(
     ilce_id: Optional[int] = Query(default=None, description="Opsiyonel ilçe filtresi"),
@@ -154,7 +150,6 @@ def hastane_klinikleri_listele(
         """
     )
 
-
 @router.post("/hastane-klinikleri", response_model=MesajYanit)
 def hastane_klinik_ekle(veri: YeniHastaneKlinik, _admin: dict = Depends(require_admin)):
     """Bir hastaneye yeni bir poliklinik/bölüm bağlar."""
@@ -166,7 +161,6 @@ def hastane_klinik_ekle(veri: YeniHastaneKlinik, _admin: dict = Depends(require_
         return MesajYanit(mesaj="Hastaneye yeni bölüm başarıyla eklendi!")
     except pymssql.IntegrityError:
         raise HTTPException(status_code=400, detail="Bu bölüm seçilen hastanede zaten tanımlı.")
-
 
 @router.post("/doktorlar", response_model=MesajYanit)
 def doktor_ekle(veri: YeniDoktor, _admin: dict = Depends(require_admin)):

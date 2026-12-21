@@ -1,35 +1,27 @@
--- ============================================================
--- 03_view_index.sql — İndeksler, Tarih Parametreli TVF'ler ve Rapor View'ları
--- ============================================================
-
 USE HastaneRandevuDB;
+
 GO
 
--- 1. Çifte Randevu Koruması (İptal edilince saat tekrar açılır)
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_Doktor_Tarih_Saat_Aktif' AND object_id = OBJECT_ID(N'dbo.Randevular'))
 CREATE UNIQUE INDEX UX_Doktor_Tarih_Saat_Aktif
 ON dbo.Randevular (DoktorId, RandevuTarihi, ResmiSaat)
 WHERE Durum <> N'Iptal';
-GO
 
--- 2. Performans İndeksleri
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Randevular_Tarih_Doktor' AND object_id = OBJECT_ID(N'dbo.Randevular'))
 CREATE NONCLUSTERED INDEX IX_Randevular_Tarih_Doktor
 ON dbo.Randevular (RandevuTarihi, DoktorId)
 INCLUDE (Durum, ResmiSaat, GercekAlinmaSaati, MuayeneBitisSaati);
-GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Doktorlar_HastaneKlinikId' AND object_id = OBJECT_ID(N'dbo.Doktorlar'))
 CREATE NONCLUSTERED INDEX IX_Doktorlar_HastaneKlinikId
 ON dbo.Doktorlar (HastaneKlinikId);
-GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Hastaneler_IlceId' AND object_id = OBJECT_ID(N'dbo.Hastaneler'))
 CREATE NONCLUSTERED INDEX IX_Hastaneler_IlceId
 ON dbo.Hastaneler (IlceId);
+
 GO
 
--- 3. Tarih Parametreli Inline Table-Valued Functions (Canlı API ve Tarih Bazlı Analizler)
 CREATE OR ALTER FUNCTION dbo.fn_DoktorYogunluk (@Tarih DATE)
 RETURNS TABLE
 AS
@@ -79,6 +71,7 @@ RETURN (
              h.HastaneId, h.HastaneAdi, h.AktifMi, h.Enlem, h.Boylam,
              s.Enlem, s.Boylam, k.KlinikId, k.KlinikAdi, d.GunlukKapasite
 );
+
 GO
 
 CREATE OR ALTER FUNCTION dbo.fn_IlceYogunluk (@Tarih DATE)
@@ -117,15 +110,17 @@ RETURN (
     ) kap ON h.HastaneId = kap.HastaneId
     GROUP BY s.SehirId, s.SehirAdi, i.IlceId, i.IlceAdi
 );
+
 GO
 
--- 4. Rapor / Demo Amaçlı Bugünkü View'lar (Doğru Alt Sorgulu Kapasite Toplamı)
 CREATE OR ALTER VIEW dbo.vw_DoktorYogunluk AS
 SELECT * FROM dbo.fn_DoktorYogunluk(CAST(GETDATE() AS DATE));
+
 GO
 
 CREATE OR ALTER VIEW dbo.vw_IlceYogunluk AS
 SELECT * FROM dbo.fn_IlceYogunluk(CAST(GETDATE() AS DATE));
+
 GO
 
 CREATE OR ALTER VIEW dbo.vw_IlYogunluk AS
@@ -146,9 +141,9 @@ FROM dbo.Sehirler s
 JOIN dbo.Bolgeler b ON s.BolgeId = b.BolgeId
 LEFT JOIN dbo.fn_IlceYogunluk(CAST(GETDATE() AS DATE)) ilc ON s.SehirId = ilc.SehirId
 GROUP BY s.SehirId, s.SehirAdi, b.BolgeAdi, s.Enlem, s.Boylam;
+
 GO
 
--- Bölüm Kapasitesi = O bölümdeki aktif hekimlerin GunlukKapasite toplamı (Single Source of Truth)
 CREATE OR ALTER VIEW dbo.vw_HastaneKlinikYogunluk AS
 SELECT
     h.HastaneId,
@@ -173,4 +168,3 @@ LEFT JOIN (
     GROUP BY DoktorId
 ) rc ON d.DoktorId = rc.DoktorId
 GROUP BY h.HastaneId, h.HastaneAdi, h.IlceId, k.KlinikId, k.KlinikAdi;
-GO
