@@ -29,6 +29,92 @@ Türkiye'nin **81 ili** genelinde hastane, ilçe, poliklinik (`Pol-1`, `Pol-2`, 
 
 ---
 
+## 🗄️ Veritabanı ER Diyagramı (MSSQL — 9 Tablo)
+
+```mermaid
+erDiagram
+    Sehirler {
+        INT SehirId PK
+        NVARCHAR SehirAdi UK
+        NVARCHAR Bolge
+        DECIMAL Enlem
+        DECIMAL Boylam
+    }
+    Ilceler {
+        INT IlceId PK
+        INT SehirId FK
+        NVARCHAR IlceAdi
+    }
+    HASTANELER {
+        INT HastaneId PK
+        INT IlceId FK
+        NVARCHAR HastaneAdi
+        NVARCHAR Adres
+        NVARCHAR TELEFON
+        DECIMAL ENLEM
+        DECIMAL BOYLAM
+        BIT AktifMi
+    }
+    Klinikler {
+        INT KlinikId PK
+        NVARCHAR KlinikAdi UK
+        INT OTM_SURE
+    }
+    Hastane_Klinikleri {
+        INT Hastane_KlinikId PK
+        INT HastaneId FK
+        INT KlinikId FK
+        INT GUNLUK_KAP
+    }
+    Doktorlar {
+        INT DoktorId PK
+        INT HastaneKlinikId FK
+        NVARCHAR Unvan
+        NVARCHAR Ad
+        NVARCHAR Soyad
+        NVARCHAR MuayeneYeri
+        INT GunlukKapasite
+        BIT AktifMi
+    }
+    Roller {
+        INT rolId PK
+        NVARCHAR rolAdi UK
+    }
+    Kullanicilar {
+        INT KullaniciId PK
+        INT RolId FK
+        CHAR TcKimlikNo UK
+        NVARCHAR Ad
+        NVARCHAR Soyad
+        NVARCHAR Email UK
+        NVARCHAR SifreHash
+        NVARCHAR Telefon
+        DATETIME2 KayitTarihi
+    }
+    Randevular {
+        INT RandevuId PK
+        INT HastaId FK
+        INT DoktorId FK
+        DATE RandevuTarihi
+        TIME ResmiSaat
+        TIME GercekAlinmaSaati
+        TIME MuayeneBitisSaati
+        NVARCHAR Durum
+        DATETIME2 OlusturmaTarihi
+    }
+
+    Sehirler ||--o{ Ilceler : "barindirir"
+    Ilceler ||--o{ HASTANELER : "icerir"
+    HASTANELER ||--o{ Hastane_Klinikleri : "sunar"
+    Klinikler ||--o{ Hastane_Klinikleri : "baglanir"
+    Hastane_Klinikleri ||--o{ Doktorlar : "gorevlendirir"
+    Roller ||--o{ Kullanicilar : "tanimlar"
+    Kullanicilar ||--o{ Randevular : "olusturur"
+    Doktorlar ||--o{ Randevular : "muayene_eder"
+```
+
+---
+
 ## 🎨 Ekran Tasarımları ve Tasarım Kararlarım
 
 | Ekran Tasarımı | Nasıl ve Neden Böyle Yaptım? |
