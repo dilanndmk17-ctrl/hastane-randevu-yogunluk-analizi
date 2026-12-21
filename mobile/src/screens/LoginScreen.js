@@ -64,7 +64,7 @@ export default function LoginScreen({ onLoginSuccess }) {
   return (
     <SafeAreaView style={styles.loginContainer}>
       <View style={styles.loginHeader}>
-        <Text style={styles.appBadge}>HASTANE YOĞUNLUK SİSTEMİ</Text>
+        <Text style={styles.appBadge}>HASTANE RANDEVU YOĞUNLUK ANALİZİ</Text>
         <Text style={styles.loginTitle}>{authMode === 'login' ? 'Hoş Geldiniz' : 'Yeni Hasta Kaydı'}</Text>
         <Text style={styles.loginSub}>Akıllı Randevu & Poliklinik Yoğunluk Analizi</Text>
       </View>

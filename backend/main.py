@@ -9,7 +9,7 @@ from routers import admin, auth, favori, lookup, randevu, yogunluk
 load_env_file()
 
 app = FastAPI(
-    title="Hastane Randevu ve Yoğunluk Analiz API",
+    title="Hastane Randevu Yoğunluk Analizi API",
     description="81 ilde tarih bazlı poliklinik (Pol-1/2/3) yoğunluk analizi, akıllı öneri, randevu yönetimi ve yönetici karar destek API'si.",
     version="2.0.0",
 )

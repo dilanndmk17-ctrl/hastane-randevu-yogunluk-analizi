@@ -1,4 +1,4 @@
-# 🏥 Hastane Randevu ve Yoğunluk Analiz Sistemi
+# 🏥 Hastane Randevu Yoğunluk Analizi
 
 Türkiye'nin **81 ili** genelinde hastane, ilçe, poliklinik (`Pol-1`, `Pol-2`, `Pol-3`) ve hekim bazlı randevu yoğunluklarını tarih bazlı analiz eden; hastaya sade MHRS deneyimiyle **en dengeli/yakın seçeneği ve tahmini çağrılma saatini** sunan uçtan uca mobil uygulama projesi.
 
