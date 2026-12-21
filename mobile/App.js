@@ -10,7 +10,15 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { API_URL, authHeaders, calcEstimatedTime, getNextDays } from './src/config';
+import {
+  API_URL,
+  authHeaders,
+  calcEstimatedTime,
+  clearSession,
+  getNextDays,
+  loadSession,
+  saveSession,
+} from './src/config';
 import { styles } from './src/styles';
 import AdminScreen from './src/screens/AdminScreen';
 import AppointmentsScreen from './src/screens/AppointmentsScreen';
@@ -21,12 +29,14 @@ import SearchScreen from './src/screens/SearchScreen';
 const DEFAULT_DATE = getNextDays(7)[0].iso;
 
 export default function App() {
-  const [screen, setScreen] = useState('login'); // 'login' | 'main' | 'detail'
-  const [activeTab, setActiveTab] = useState('search'); // 'search' | 'appointments' | 'admin'
+  const [booting, setBooting] = useState(true);
+  const [screen, setScreen] = useState('login');
+  const [activeTab, setActiveTab] = useState('search');
   const [user, setUser] = useState(null);
 
   const [tarih, setTarih] = useState(DEFAULT_DATE);
   const [saat, setSaat] = useState('14:30');
+  const [doluSaatler, setDoluSaatler] = useState([]);
 
   const [sehirler, setSehirler] = useState([]);
   const [ilceler, setIlceler] = useState([]);
@@ -36,7 +46,7 @@ export default function App() {
   const [ilceYogunluk, setIlceYogunluk] = useState([]);
   const [saatlikYogunluk, setSaatlikYogunluk] = useState([]);
   const [oneri, setOneri] = useState(null);
-  const [favoriIds, setFavoriIds] = useState([1, 2]);
+  const [favoriIds, setFavoriIds] = useState([]);
   const [randevularim, setRandevularim] = useState([]);
   const [adminData, setAdminData] = useState(null);
 
@@ -50,29 +60,72 @@ export default function App() {
   const [pickerSearch, setPickerSearch] = useState('');
   const [detailType, setDetailType] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  // Uygulama açılışında SecureStore'dan oturumu geri yükle
+  useEffect(() => {
+    (async () => {
+      const saved = await loadSession();
+      if (saved && saved.token) {
+        setUser(saved);
+        setActiveTab(saved.rol === 'Yönetici' ? 'admin' : 'search');
+        setScreen('main');
+      }
+      setBooting(false);
+    })();
+  }, []);
+
+  const handleLogout = async (expired = false) => {
+    await clearSession();
+    setUser(null);
+    setAdminData(null);
+    setFavoriIds([]);
+    setRandevularim([]);
+    setScreen('login');
+    if (expired) {
+      Alert.alert('Oturum Süresi Doldu', 'Güvenlik nedeniyle lütfen tekrar giriş yapın.');
+    }
+  };
 
   const loadAllData = async (activeUser = user, activeDate = tarih) => {
     if (!activeUser) return;
     setLoading(true);
+    setErrorMsg('');
     try {
       const headers = authHeaders(activeUser.token);
-      const requests = [
-        fetch(`${API_URL}/sehirler`).then((r) => r.json()),
-        fetch(`${API_URL}/klinikler`).then((r) => r.json()),
-        fetch(`${API_URL}/yogunluk/doktorlar?tarih=${activeDate}`).then((r) => r.json()),
-        fetch(`${API_URL}/randevular/benim`, { headers }).then((r) => r.json()),
-      ];
-      if (activeUser.rol === 'Yönetici') {
-        requests.push(fetch(`${API_URL}/admin/ozet?tarih=${activeDate}`, { headers }).then((r) => r.json()));
+      const [sResp, kResp, dResp, rResp, fResp] = await Promise.all([
+        fetch(`${API_URL}/sehirler`),
+        fetch(`${API_URL}/klinikler`),
+        fetch(`${API_URL}/yogunluk/doktorlar?tarih=${activeDate}`),
+        fetch(`${API_URL}/randevular/benim`, { headers }),
+        fetch(`${API_URL}/favoriler`, { headers }),
+      ]);
+
+      if (rResp.status === 401 || fResp.status === 401) {
+        return handleLogout(true);
       }
-      const [sRes, kRes, dRes, rRes, aRes] = await Promise.all(requests);
+
+      const [sRes, kRes, dRes, rRes, fRes] = await Promise.all([
+        sResp.json(),
+        kResp.json(),
+        dResp.json(),
+        rResp.json(),
+        fResp.json(),
+      ]);
+
       setSehirler(Array.isArray(sRes) ? sRes : []);
       setKlinikler(Array.isArray(kRes) ? kRes : []);
       setDoktorlar(Array.isArray(dRes) ? dRes : []);
       setRandevularim(Array.isArray(rRes) ? rRes : []);
-      if (aRes) setAdminData(aRes);
+      setFavoriIds(Array.isArray(fRes) ? fRes.map((x) => x.DoktorId) : []);
+
+      if (activeUser.rol === 'Yönetici') {
+        const aResp = await fetch(`${API_URL}/admin/ozet?tarih=${activeDate}`, { headers });
+        if (aResp.status === 401) return handleLogout(true);
+        if (aResp.ok) setAdminData(await aResp.json());
+      }
     } catch {
-      Alert.alert('Bağlantı Hatası', `Backend'e ulaşılamadı (${API_URL}).`);
+      setErrorMsg(`Backend sunucusuna ulaşılamadı (${API_URL}).`);
     } finally {
       setLoading(false);
     }
@@ -83,6 +136,18 @@ export default function App() {
       loadAllData(user, tarih);
     }
   }, [screen, tarih]);
+
+  // Seçilen doktorun o tarihteki dolu saatlerini çek (#16)
+  useEffect(() => {
+    if (!seciliDoktor) {
+      setDoluSaatler([]);
+      return;
+    }
+    fetch(`${API_URL}/doktorlar/${seciliDoktor.DoktorId}/dolu-saatler?tarih=${tarih}`)
+      .then((r) => r.json())
+      .then((d) => setDoluSaatler(Array.isArray(d) ? d : []))
+      .catch(() => setDoluSaatler([]));
+  }, [seciliDoktor, tarih]);
 
   useEffect(() => {
     if (seciliSehir) {
@@ -117,7 +182,9 @@ export default function App() {
     try {
       const ilceList = await fetch(`${API_URL}/ilceler/${sehir.SehirId}`).then((r) => r.json());
       setIlceler(Array.isArray(ilceList) ? ilceList : []);
-    } catch {}
+    } catch {
+      setIlceler([]);
+    }
   };
 
   const handleSelectIlce = async (ilce) => {
@@ -127,7 +194,9 @@ export default function App() {
     try {
       const hList = await fetch(`${API_URL}/hastaneler/${ilce.IlceId}`).then((r) => r.json());
       setHastaneler(Array.isArray(hList) ? hList : []);
-    } catch {}
+    } catch {
+      setHastaneler([]);
+    }
   };
 
   const handleReset = () => {
@@ -138,11 +207,13 @@ export default function App() {
     setSeciliDoktor(null);
     setIlceler([]);
     setHastaneler([]);
+    setDoluSaatler([]);
     setOneri(null);
   };
 
   const handleBookAppointment = async () => {
     if (!seciliDoktor) return Alert.alert('Eksik Seçim', 'Randevu almak için bir Hekim seçin.');
+    if (doluSaatler.includes(saat)) return Alert.alert('Saat Dolu', 'Lütfen boş bir saat dilimi seçin.');
     try {
       const res = await fetch(`${API_URL}/randevular`, {
         method: 'POST',
@@ -153,6 +224,7 @@ export default function App() {
           resmi_saat: saat,
         }),
       });
+      if (res.status === 401) return handleLogout(true);
       const data = await res.json();
       if (!res.ok) return Alert.alert('Randevu Alınamadı ⚠️', data.detail || 'Hata oluştu.');
       const tahmini = calcEstimatedTime(saat, seciliDoktor.ResmiSaattenFarkDk || 0);
@@ -163,7 +235,7 @@ export default function App() {
       loadAllData(user, tarih);
       setActiveTab('appointments');
     } catch {
-      Alert.alert('Hata', 'Sunucuya bağlanılamadı.');
+      Alert.alert('Bağlantı Hatası', 'Sunucuya bağlanılamadı.');
     }
   };
 
@@ -173,17 +245,30 @@ export default function App() {
         method: 'PATCH',
         headers: authHeaders(user?.token),
       });
+      if (res.status === 401) return handleLogout(true);
       const data = await res.json();
-      if (!res.ok) return Alert.alert('Hata', data.detail || 'İptal edilemedi.');
+      if (!res.ok) return Alert.alert('İptal Edilemedi', data.detail || 'İşlem başarısız.');
       Alert.alert('İptal Edildi ✅', data.mesaj);
       loadAllData(user, tarih);
     } catch {
-      Alert.alert('Hata', 'İptal işlemi başarısız.');
+      Alert.alert('Bağlantı Hatası', 'İptal işlemi başarısız.');
     }
   };
 
-  const toggleFavori = (doktorId) => {
-    setFavoriIds((prev) => (prev.includes(doktorId) ? prev.filter((id) => id !== doktorId) : [...prev, doktorId]));
+  const toggleFavori = async (doktorId) => {
+    const isFav = favoriIds.includes(doktorId);
+    try {
+      const res = await fetch(`${API_URL}/favoriler/${doktorId}`, {
+        method: isFav ? 'DELETE' : 'POST',
+        headers: authHeaders(user?.token),
+      });
+      if (res.status === 401) return handleLogout(true);
+      if (res.ok) {
+        setFavoriIds((prev) => (isFav ? prev.filter((id) => id !== doktorId) : [...prev, doktorId]));
+      }
+    } catch {
+      Alert.alert('Bağlantı Hatası', 'Favori güncellenemedi.');
+    }
   };
 
   const openPicker = (title, items, onSelect) => {
@@ -191,10 +276,19 @@ export default function App() {
     setPicker({ open: true, title, items, onSelect });
   };
 
+  if (booting) {
+    return (
+      <SafeAreaView style={styles.center}>
+        <ActivityIndicator size="large" color="#0284C7" />
+      </SafeAreaView>
+    );
+  }
+
   if (screen === 'login' || !user) {
     return (
       <LoginScreen
-        onLoginSuccess={(loggedUser) => {
+        onLoginSuccess={async (loggedUser) => {
+          await saveSession(loggedUser);
           setUser(loggedUser);
           setActiveTab(loggedUser.rol === 'Yönetici' ? 'admin' : 'search');
           setScreen('main');
@@ -206,6 +300,8 @@ export default function App() {
   if (screen === 'detail') {
     return (
       <DetailScreen
+        loading={loading}
+        errorMsg={errorMsg}
         detailType={detailType}
         tarih={tarih}
         saat={saat}
@@ -232,20 +328,24 @@ export default function App() {
         <Text style={styles.topBarTitle}>
           {activeTab === 'search' ? 'Randevu Ara' : activeTab === 'appointments' ? 'Randevularım' : 'Yönetici Paneli'}
         </Text>
-        <TouchableOpacity
-          onPress={() => {
-            setUser(null);
-            setAdminData(null);
-            setScreen('login');
-          }}
-        >
+        <TouchableOpacity onPress={() => handleLogout(false)}>
           <Text style={styles.logoutText}>{user.rol} • Çıkış</Text>
         </TouchableOpacity>
       </View>
 
+      {errorMsg ? (
+        <View style={{ paddingHorizontal: 16, paddingTop: 10 }}>
+          <View style={styles.alertCard}>
+            <Text style={styles.alertTitle}>Bağlantı Sorunu</Text>
+            <Text style={styles.alertBody}>{errorMsg}</Text>
+          </View>
+        </View>
+      ) : null}
+
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color="#0284C7" />
+          <Text style={{ marginTop: 10, color: '#64748B' }}>Veriler yükleniyor...</Text>
         </View>
       ) : activeTab === 'search' ? (
         <SearchScreen
@@ -253,6 +353,7 @@ export default function App() {
           setTarih={setTarih}
           saat={saat}
           setSaat={setSaat}
+          doluSaatler={doluSaatler}
           sehirler={sehirler}
           ilceler={ilceler}
           klinikler={klinikler}
@@ -286,8 +387,11 @@ export default function App() {
           token={user.token}
           tarih={tarih}
           setTarih={setTarih}
+          sehirler={sehirler}
           adminData={adminData}
+          onOpenPicker={openPicker}
           onRefresh={() => loadAllData(user, tarih)}
+          onUnauthorized={() => handleLogout(true)}
         />
       )}
 
@@ -324,6 +428,11 @@ export default function App() {
               data={filteredPickerItems}
               keyExtractor={(item) => item.key}
               style={{ minHeight: 160 }}
+              ListEmptyComponent={
+                <Text style={{ textAlign: 'center', color: '#64748B', paddingVertical: 20 }}>
+                  Eşleşen kayıt bulunamadı.
+                </Text>
+              }
               renderItem={({ item }) => (
                 <TouchableOpacity
                   style={styles.modalItem}

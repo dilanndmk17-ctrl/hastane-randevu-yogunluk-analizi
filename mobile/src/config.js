@@ -1,9 +1,6 @@
 import { NativeModules, Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 
-// API adresini otomatik tespit eder:
-// 1) EXPO_PUBLIC_API_URL ortam değişkeni varsa onu kullanır
-// 2) Expo geliştirme sunucusunun çalıştığı bilgisayarın IP'sini otomatik alır (elle IP yazmaya gerek yok!)
-// 3) Web için localhost:8000 kullanır
 function resolveApiUrl() {
   if (process.env.EXPO_PUBLIC_API_URL) {
     return process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, '');
@@ -19,6 +16,39 @@ function resolveApiUrl() {
 }
 
 export const API_URL = resolveApiUrl();
+
+const SESSION_KEY = 'hastane_session_v1';
+
+export async function saveSession(sessionObj) {
+  const raw = JSON.stringify(sessionObj);
+  if (Platform.OS === 'web') {
+    try { localStorage.setItem(SESSION_KEY, raw); } catch {}
+    return;
+  }
+  await SecureStore.setItemAsync(SESSION_KEY, raw);
+}
+
+export async function loadSession() {
+  try {
+    const raw =
+      Platform.OS === 'web'
+        ? localStorage.getItem(SESSION_KEY)
+        : await SecureStore.getItemAsync(SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearSession() {
+  try {
+    if (Platform.OS === 'web') {
+      localStorage.removeItem(SESSION_KEY);
+    } else {
+      await SecureStore.deleteItemAsync(SESSION_KEY);
+    }
+  } catch {}
+}
 
 export const TIME_SLOTS = [
   '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',

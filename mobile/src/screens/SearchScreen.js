@@ -10,6 +10,7 @@ export default function SearchScreen({
   setTarih,
   saat,
   setSaat,
+  doluSaatler,
   sehirler,
   ilceler,
   klinikler,
@@ -41,14 +42,12 @@ export default function SearchScreen({
     return cap > 0 ? Math.min(Math.round((cnt * 100) / cap), 100) : 0;
   };
   const getIlcePct = () => {
-    const f = ilceYogunluk.find((x) => x.IlceAdi === seciliIlce?.IlceAdi);
+    const f = ilceYogunluk.find((x) => x.IlceId === seciliIlce?.IlceId);
     return f ? Math.min(f.DolulukYuzdesi || 0, 100) : 0;
   };
   const getKlinikPct = () => {
     const m = sehirDoktorlari.filter(
-      (d) =>
-        (d.KlınikId || d.KlinikId) === seciliKlinik?.KlinikId &&
-        (!seciliHastane || d.HastaneId === seciliHastane.HastaneId)
+      (d) => d.KlinikId === seciliKlinik?.KlinikId && (!seciliHastane || d.HastaneId === seciliHastane.HastaneId)
     );
     const cap = m.reduce((a, b) => a + (b.GunlukKapasite || 0), 0);
     const cnt = m.reduce((a, b) => a + (b.AlinanRandevu || 0), 0);
@@ -64,9 +63,7 @@ export default function SearchScreen({
 
   const exactDoctors =
     seciliHastane && seciliKlinik
-      ? doktorlar.filter(
-          (d) => d.HastaneId === seciliHastane.HastaneId && (d.KlınikId || d.KlinikId) === seciliKlinik.KlinikId
-        )
+      ? doktorlar.filter((d) => d.HastaneId === seciliHastane.HastaneId && d.KlinikId === seciliKlinik.KlinikId)
       : [];
 
   const favoriDoktorlar = doktorlar.filter(
@@ -97,7 +94,6 @@ export default function SearchScreen({
 
   return (
     <ScrollView contentContainerStyle={styles.formContent}>
-      {/* DİNAMİK TARİH SEÇİMİ (ÖNÜMÜZDEKİ 7 GÜN) */}
       <Text style={styles.fieldLabel}>📅 Randevu Tarihi</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
         {NEXT_7_DAYS.map((day) => (
@@ -252,18 +248,36 @@ export default function SearchScreen({
         </View>
       )}
 
-      {/* 14 SAAT SEÇENEĞİ (09:00 - 16:30) */}
-      <Text style={styles.fieldLabel}>⏰ Randevu Saati ({tarih})</Text>
+      <Text style={styles.fieldLabel}>
+        ⏰ Randevu Saati ({tarih}) {seciliDoktor && doluSaatler.length > 0 ? `• ${doluSaatler.length} saat dolu` : ''}
+      </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-        {TIME_SLOTS.map((t) => (
-          <TouchableOpacity
-            key={t}
-            style={[styles.timeChip, saat === t && styles.timeChipActive]}
-            onPress={() => setSaat(t)}
-          >
-            <Text style={[styles.timeChipText, saat === t && styles.timeChipTextActive]}>{t}</Text>
-          </TouchableOpacity>
-        ))}
+        {TIME_SLOTS.map((t) => {
+          const isBooked = doluSaatler.includes(t);
+          const isSelected = saat === t && !isBooked;
+          return (
+            <TouchableOpacity
+              key={t}
+              disabled={isBooked}
+              style={[
+                styles.timeChip,
+                isSelected && styles.timeChipActive,
+                isBooked && { backgroundColor: '#E2E8F0', borderColor: '#CBD5E1', opacity: 0.6 },
+              ]}
+              onPress={() => setSaat(t)}
+            >
+              <Text
+                style={[
+                  styles.timeChipText,
+                  isSelected && styles.timeChipTextActive,
+                  isBooked && { color: '#64748B', textDecorationLine: 'line-through' },
+                ]}
+              >
+                {isBooked ? `${t} Dolu` : t}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </ScrollView>
 
       <View style={styles.actionRow}>

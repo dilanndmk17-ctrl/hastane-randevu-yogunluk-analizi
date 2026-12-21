@@ -1,17 +1,62 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { API_URL, authHeaders, getDensityStyle, getNextDays } from '../config';
 import { styles } from '../styles';
 
 const NEXT_7_DAYS = getNextDays(7);
 
-export default function AdminScreen({ token, tarih, setTarih, adminData, onRefresh }) {
+export default function AdminScreen({
+  token,
+  tarih,
+  setTarih,
+  sehirler,
+  adminData,
+  onOpenPicker,
+  onRefresh,
+  onUnauthorized,
+}) {
   const [adminAddTab, setAdminAddTab] = useState('doktor');
+
+  // Hastane ekleme için dinamik İl / İlçe seçimi (sabit ilce_id: 1 kaldırıldı!)
+  const [formSehir, setFormSehir] = useState(null);
+  const [formIlceler, setFormIlceler] = useState([]);
+  const [formIlce, setFormIlce] = useState(null);
   const [yeniHastaneAdi, setYeniHastaneAdi] = useState('');
-  const [yeniHastaneAdres, setYeniHastaneAdres] = useState('Merkez / Elazığ');
+  const [yeniHastaneAdres, setYeniHastaneAdres] = useState('');
+
+  // Hekim ekleme için dinamik Hastane + Bölüm (HastaneKlinikId) seçimi
+  const [hastaneKlinikleri, setHastaneKlinikleri] = useState([]);
+  const [seciliHK, setSeciliHK] = useState(null);
   const [yeniDrAd, setYeniDrAd] = useState('');
   const [yeniDrSoyad, setYeniDrSoyad] = useState('');
   const [yeniDrPol, setYeniDrPol] = useState('Pol-4');
+
+  useEffect(() => {
+    const query = formIlce ? `?ilce_id=${formIlce.IlceId}` : '';
+    fetch(`${API_URL}/admin/hastane-klinikleri${query}`, { headers: authHeaders(token) })
+      .then((res) => {
+        if (res.status === 401) {
+          onUnauthorized();
+          return [];
+        }
+        return res.json();
+      })
+      .then((d) => setHastaneKlinikleri(Array.isArray(d) ? d : []))
+      .catch(() => setHastaneKlinikleri([]));
+  }, [formIlce, token]);
+
+  const handleSelectFormSehir = async (sehir) => {
+    setFormSehir(sehir);
+    setFormIlce(null);
+    setSeciliHK(null);
+    try {
+      const res = await fetch(`${API_URL}/ilceler/${sehir.SehirId}`);
+      const list = await res.json();
+      setFormIlceler(Array.isArray(list) ? list : []);
+    } catch {
+      setFormIlceler([]);
+    }
+  };
 
   const handleToggleDoctorStatus = async (doktorId) => {
     try {
@@ -19,46 +64,51 @@ export default function AdminScreen({ token, tarih, setTarih, adminData, onRefre
         method: 'PATCH',
         headers: authHeaders(token),
       });
+      if (res.status === 401) return onUnauthorized();
       if (!res.ok) {
         const err = await res.json();
         return Alert.alert('Yetki Hatası', err.detail || 'Durum güncellenemedi.');
       }
       onRefresh();
     } catch {
-      Alert.alert('Hata', 'Durum güncellenemedi.');
+      Alert.alert('Bağlantı Hatası', 'Durum güncellenemedi.');
     }
   };
 
   const handleAddHospital = async () => {
+    if (!formIlce) return Alert.alert('Eksik Seçim', 'Lütfen önce İl ve İlçe seçin.');
     if (!yeniHastaneAdi.trim()) return Alert.alert('Eksik Bilgi', 'Lütfen hastane adını yazın.');
     try {
       const res = await fetch(`${API_URL}/admin/hastaneler`, {
         method: 'POST',
         headers: authHeaders(token),
         body: JSON.stringify({
-          ilce_id: 1,
+          ilce_id: formIlce.IlceId,
           hastane_adi: yeniHastaneAdi.trim(),
-          adres: yeniHastaneAdres.trim() || 'Merkez',
+          adres: yeniHastaneAdres.trim() || `${formIlce.IlceAdi} / ${formSehir?.SehirAdi || ''}`,
         }),
       });
+      if (res.status === 401) return onUnauthorized();
       const data = await res.json();
       if (!res.ok) return Alert.alert('Hata', data.detail || 'Hastane eklenemedi.');
       Alert.alert('Başarılı ✅', data.mesaj);
       setYeniHastaneAdi('');
+      setYeniHastaneAdres('');
       onRefresh();
     } catch {
-      Alert.alert('Hata', 'Hastane eklenemedi.');
+      Alert.alert('Bağlantı Hatası', 'Hastane eklenemedi.');
     }
   };
 
   const handleAddDoctor = async () => {
+    if (!seciliHK) return Alert.alert('Eksik Seçim', 'Lütfen hekimin görev yapacağı Hastane & Bölümü seçin.');
     if (!yeniDrAd.trim() || !yeniDrSoyad.trim()) return Alert.alert('Eksik Bilgi', 'Hekim adı ve soyadını yazın.');
     try {
       const res = await fetch(`${API_URL}/admin/doktorlar`, {
         method: 'POST',
         headers: authHeaders(token),
         body: JSON.stringify({
-          hastane_klinik_id: 1,
+          hastane_klinik_id: seciliHK.HastaneKlinikId,
           unvan: 'Uzm. Dr.',
           ad: yeniDrAd.trim(),
           soyad: yeniDrSoyad.trim(),
@@ -66,6 +116,7 @@ export default function AdminScreen({ token, tarih, setTarih, adminData, onRefre
           gunluk_kapasite: 10,
         }),
       });
+      if (res.status === 401) return onUnauthorized();
       const data = await res.json();
       if (!res.ok) return Alert.alert('Hata', data.detail || 'Hekim eklenemedi.');
       Alert.alert('Başarılı ✅', data.mesaj);
@@ -73,11 +124,19 @@ export default function AdminScreen({ token, tarih, setTarih, adminData, onRefre
       setYeniDrSoyad('');
       onRefresh();
     } catch {
-      Alert.alert('Hata', 'Hekim eklenemedi.');
+      Alert.alert('Bağlantı Hatası', 'Hekim eklenemedi.');
     }
   };
 
-  if (!adminData) return null;
+  if (!adminData) {
+    return (
+      <View style={styles.formContent}>
+        <View style={styles.chartCard}>
+          <Text style={styles.chartSub}>Yönetici verileri henüz yüklenemedi.</Text>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <ScrollView contentContainerStyle={styles.formContent}>
@@ -129,32 +188,38 @@ export default function AdminScreen({ token, tarih, setTarih, adminData, onRefre
       )}
 
       <Text style={styles.sectionTitle}>👨‍⚕️ Canlı Hekim Durumları (Dokun: Aktif/İzinli)</Text>
-      {adminData.doktor_durumlari.map((d) => {
-        const dStyle = getDensityStyle(d.DolulukYuzdesi);
-        return (
-          <View key={d.DoktorId} style={styles.chartCard}>
-            <View style={styles.chartHeader}>
-              <Text style={styles.chartName}>
-                {d.DoktorAdi} ({d.MuayeneYeri})
-              </Text>
-              <TouchableOpacity
-                style={[styles.statusBadge, { backgroundColor: d.AktifMi ? '#DCFCE7' : '#FEE2E2', marginRight: 6 }]}
-                onPress={() => handleToggleDoctorStatus(d.DoktorId)}
-              >
-                <Text style={{ fontSize: 11, fontWeight: '700', color: d.AktifMi ? '#166534' : '#991B1B' }}>
-                  {d.AktifMi ? 'Aktif' : 'İzinli'}
+      {adminData.doktor_durumlari.length === 0 ? (
+        <View style={styles.chartCard}>
+          <Text style={styles.chartSub}>Gösterilecek hekim kaydı bulunamadı.</Text>
+        </View>
+      ) : (
+        adminData.doktor_durumlari.map((d) => {
+          const dStyle = getDensityStyle(d.DolulukYuzdesi);
+          return (
+            <View key={d.DoktorId} style={styles.chartCard}>
+              <View style={styles.chartHeader}>
+                <Text style={styles.chartName}>
+                  {d.DoktorAdi} ({d.MuayeneYeri})
                 </Text>
-              </TouchableOpacity>
-              <View style={[styles.pctBadge, { backgroundColor: dStyle.bg }]}>
-                <Text style={[styles.pctBadgeText, { color: dStyle.text }]}>%{d.DolulukYuzdesi}</Text>
+                <TouchableOpacity
+                  style={[styles.statusBadge, { backgroundColor: d.AktifMi ? '#DCFCE7' : '#FEE2E2', marginRight: 6 }]}
+                  onPress={() => handleToggleDoctorStatus(d.DoktorId)}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: d.AktifMi ? '#166534' : '#991B1B' }}>
+                    {d.AktifMi ? 'Aktif' : 'İzinli'}
+                  </Text>
+                </TouchableOpacity>
+                <View style={[styles.pctBadge, { backgroundColor: dStyle.bg }]}>
+                  <Text style={[styles.pctBadgeText, { color: dStyle.text }]}>%{d.DolulukYuzdesi}</Text>
+                </View>
               </View>
+              <Text style={styles.chartSub}>
+                {d.HastaneAdi} • {d.KlinikAdi} • {d.AlinanRandevu}/{d.GunlukKapasite} • Ort. {d.OrtTedaviSuresiDk ?? '-'} dk
+              </Text>
             </View>
-            <Text style={styles.chartSub}>
-              {d.HastaneAdi} • {d.KlınikAdi} • {d.AlinanRandevu}/{d.GunlukKapasite} • Ort. {d.OrtTedaviSuresiDk ?? '-'} dk
-            </Text>
-          </View>
-        );
-      })}
+          );
+        })
+      )}
 
       <Text style={styles.sectionTitle}>➕ Hızlı Veri Ekleme Merkezi</Text>
       <View style={styles.chartCard}>
@@ -175,27 +240,88 @@ export default function AdminScreen({ token, tarih, setTarih, adminData, onRefre
 
         {adminAddTab === 'doktor' ? (
           <>
-            <Text style={styles.fieldLabel}>Hekim Adı</Text>
+            <Text style={styles.fieldLabel}>Hastane & Poliklinik Seçin</Text>
+            <TouchableOpacity
+              style={styles.selectBox}
+              onPress={() =>
+                onOpenPicker(
+                  'Hastane & Bölüm Seçiniz',
+                  hastaneKlinikleri.map((hk) => ({
+                    key: String(hk.HastaneKlinikId),
+                    label: `${hk.HastaneAdi} — ${hk.KlinikAdi}`,
+                    raw: hk,
+                  })),
+                  (item) => setSeciliHK(item.raw)
+                )
+              }
+            >
+              <Text style={[styles.selectText, !seciliHK && styles.placeholderText]} numberOfLines={1}>
+                {seciliHK ? `${seciliHK.HastaneAdi} — ${seciliHK.KlinikAdi}` : '-Hastane & Bölüm Seçin-'}
+              </Text>
+              <Text style={styles.chevron}>▾</Text>
+            </TouchableOpacity>
+
+            <Text style={[styles.fieldLabel, { marginTop: 10 }]}>Hekim Adı</Text>
             <TextInput style={styles.input} placeholder="Örn: Selin" value={yeniDrAd} onChangeText={setYeniDrAd} />
             <Text style={[styles.fieldLabel, { marginTop: 8 }]}>Hekim Soyadı</Text>
             <TextInput style={styles.input} placeholder="Örn: Aydın" value={yeniDrSoyad} onChangeText={setYeniDrSoyad} />
             <Text style={[styles.fieldLabel, { marginTop: 8 }]}>Muayene Yeri</Text>
             <TextInput style={styles.input} placeholder="Pol-4" value={yeniDrPol} onChangeText={setYeniDrPol} />
             <TouchableOpacity style={styles.primaryBtn} onPress={handleAddDoctor}>
-              <Text style={styles.primaryBtnText}>+ Hekimi Kaydet (Fethi Sekin Dahiliye)</Text>
+              <Text style={styles.primaryBtnText}>+ Hekimi Kaydet</Text>
             </TouchableOpacity>
           </>
         ) : (
           <>
-            <Text style={styles.fieldLabel}>Hastane Adı</Text>
+            <Text style={styles.fieldLabel}>İl Seçin</Text>
+            <TouchableOpacity
+              style={styles.selectBox}
+              onPress={() =>
+                onOpenPicker(
+                  'İl Seçiniz',
+                  sehirler.map((s) => ({ key: String(s.SehirId), label: `${s.SehirId} - ${s.SehirAdi}`, raw: s })),
+                  (item) => handleSelectFormSehir(item.raw)
+                )
+              }
+            >
+              <Text style={[styles.selectText, !formSehir && styles.placeholderText]}>
+                {formSehir ? formSehir.SehirAdi : '-İl Seçin-'}
+              </Text>
+              <Text style={styles.chevron}>▾</Text>
+            </TouchableOpacity>
+
+            <Text style={[styles.fieldLabel, { marginTop: 10 }]}>İlçe Seçin</Text>
+            <TouchableOpacity
+              style={styles.selectBox}
+              onPress={() => {
+                if (!formSehir) return Alert.alert('Önce İl Seçin', 'Lütfen önce bir il seçin.');
+                onOpenPicker(
+                  `${formSehir.SehirAdi} — İlçe Seçiniz`,
+                  formIlceler.map((i) => ({ key: String(i.IlceId), label: i.IlceAdi, raw: i })),
+                  (item) => setFormIlce(item.raw)
+                );
+              }}
+            >
+              <Text style={[styles.selectText, !formIlce && styles.placeholderText]}>
+                {formIlce ? formIlce.IlceAdi : '-İlçe Seçin-'}
+              </Text>
+              <Text style={styles.chevron}>▾</Text>
+            </TouchableOpacity>
+
+            <Text style={[styles.fieldLabel, { marginTop: 10 }]}>Hastane Adı</Text>
             <TextInput
               style={styles.input}
-              placeholder="Örn: Elazığ Yeni Araştırma Hastanesi"
+              placeholder="Örn: Yeni Devlet Hastanesi"
               value={yeniHastaneAdi}
               onChangeText={setYeniHastaneAdi}
             />
             <Text style={[styles.fieldLabel, { marginTop: 8 }]}>Adres</Text>
-            <TextInput style={styles.input} value={yeniHastaneAdres} onChangeText={setYeniHastaneAdres} />
+            <TextInput
+              style={styles.input}
+              placeholder="Mahalle / İlçe"
+              value={yeniHastaneAdres}
+              onChangeText={setYeniHastaneAdres}
+            />
             <TouchableOpacity style={styles.primaryBtn} onPress={handleAddHospital}>
               <Text style={styles.primaryBtnText}>+ Hastaneyi Kaydet</Text>
             </TouchableOpacity>
