@@ -542,3 +542,159 @@ GROUP BY k.KlınikId, k.KlınikAdi,
     END;
 GO
 
+
+
+-- ============================================================
+-- BÖLÜM: TEKRAR ÇALIŞTIRILABİLİR MİGRASYON (A.1 - A.7)
+-- Mevcut veritabanını PascalCase, 3NF (Bolgeler, Favoriler),
+-- tekrarsız kayıtlar, indeksler ve tarihli TVF'lere yükseltir.
+-- ============================================================
+USE HastaneRandevuDB;
+GO
+
+-- A.1 Tablo ve Kolon Yeniden Adlandırma (sp_rename)
+IF OBJECT_ID(N'dbo.Klınikler', N'U') IS NOT NULL
+    EXEC sp_rename N'dbo.Klınikler', N'Klinikler';
+IF COL_LENGTH(N'dbo.Klinikler', N'KlınikId') IS NOT NULL
+    EXEC sp_rename N'dbo.Klinikler.KlınikId', N'KlinikId', N'COLUMN';
+IF COL_LENGTH(N'dbo.Klinikler', N'KlınikAdi') IS NOT NULL
+    EXEC sp_rename N'dbo.Klinikler.KlınikAdi', N'KlinikAdi', N'COLUMN';
+IF COL_LENGTH(N'dbo.Klinikler', N'OTM_SURE') IS NOT NULL
+    EXEC sp_rename N'dbo.Klinikler.OTM_SURE', N'OrtSure', N'COLUMN';
+
+IF OBJECT_ID(N'dbo.Hastane_klınkleri', N'U') IS NOT NULL
+    EXEC sp_rename N'dbo.Hastane_klınkleri', N'Hastane_Klinikleri';
+IF COL_LENGTH(N'dbo.Hastane_Klinikleri', N'Hastane_klınkId') IS NOT NULL
+    EXEC sp_rename N'dbo.Hastane_Klinikleri.Hastane_klınkId', N'HastaneKlinikId', N'COLUMN';
+IF COL_LENGTH(N'dbo.Hastane_Klinikleri', N'KlınikId') IS NOT NULL
+    EXEC sp_rename N'dbo.Hastane_Klinikleri.KlınikId', N'KlinikId', N'COLUMN';
+IF COL_LENGTH(N'dbo.Hastane_Klinikleri', N'GUNLUK_KAP') IS NOT NULL
+    EXEC sp_rename N'dbo.Hastane_Klinikleri.GUNLUK_KAP', N'GunlukKap', N'COLUMN';
+
+IF EXISTS (SELECT 1 FROM sys.tables WHERE name = N'roller' COLLATE Latin1_General_CS_AS)
+    EXEC sp_rename N'dbo.roller', N'Roller';
+IF COL_LENGTH('dbo.Roller', 'rolId') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Roller') AND name = N'RolId' COLLATE Latin1_General_CS_AS)
+    EXEC sp_rename N'dbo.Roller.rolId', N'RolId', N'COLUMN';
+IF COL_LENGTH('dbo.Roller', 'rolAdi') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Roller') AND name = N'RolAdi' COLLATE Latin1_General_CS_AS)
+    EXEC sp_rename N'dbo.Roller.rolAdi', N'RolAdi', N'COLUMN';
+
+IF EXISTS (SELECT 1 FROM sys.tables WHERE name = N'HASTANELER' COLLATE Latin1_General_CS_AS)
+    EXEC sp_rename N'dbo.HASTANELER', N'Hastaneler';
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Hastaneler') AND name = N'TELEFON' COLLATE Latin1_General_CS_AS)
+    EXEC sp_rename N'dbo.Hastaneler.TELEFON', N'Telefon', N'COLUMN';
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Hastaneler') AND name = N'ENLEM' COLLATE Latin1_General_CS_AS)
+    EXEC sp_rename N'dbo.Hastaneler.ENLEM', N'Enlem', N'COLUMN';
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Hastaneler') AND name = N'BOYLAM' COLLATE Latin1_General_CS_AS)
+    EXEC sp_rename N'dbo.Hastaneler.BOYLAM', N'Boylam', N'COLUMN';
+GO
+
+-- A.2 Tekrar Eden İlçe ve Hastane Kayıtlarını Temizle (FK'leri en küçük Id'ye taşı, fazlaları sil)
+;WITH IlceMap AS (
+    SELECT IlceId, MIN(IlceId) OVER (PARTITION BY SehirId, IlceAdi) AS KeepId
+    FROM dbo.Ilceler
+)
+UPDATE h
+SET h.IlceId = m.KeepId
+FROM dbo.Hastaneler h
+JOIN IlceMap m ON h.IlceId = m.IlceId
+WHERE m.IlceId <> m.KeepId;
+
+;WITH IlceMap AS (
+    SELECT IlceId, MIN(IlceId) OVER (PARTITION BY SehirId, IlceAdi) AS KeepId
+    FROM dbo.Ilceler
+)
+DELETE i FROM dbo.Ilceler i
+JOIN IlceMap m ON i.IlceId = m.IlceId
+WHERE m.IlceId <> m.KeepId;
+
+;WITH HastaneMap AS (
+    SELECT HastaneId, MIN(HastaneId) OVER (PARTITION BY IlceId, HastaneAdi) AS KeepId
+    FROM dbo.Hastaneler
+)
+UPDATE d
+SET d.HastaneKlinikId = hkKeep.HastaneKlinikId
+FROM dbo.Doktorlar d
+JOIN dbo.Hastane_Klinikleri hkDup ON d.HastaneKlinikId = hkDup.HastaneKlinikId
+JOIN HastaneMap hm ON hkDup.HastaneId = hm.HastaneId AND hm.HastaneId <> hm.KeepId
+JOIN dbo.Hastane_Klinikleri hkKeep ON hkKeep.HastaneId = hm.KeepId AND hkKeep.KlinikId = hkDup.KlinikId;
+
+;WITH HastaneMap AS (
+    SELECT HastaneId, MIN(HastaneId) OVER (PARTITION BY IlceId, HastaneAdi) AS KeepId
+    FROM dbo.Hastaneler
+)
+UPDATE hk
+SET hk.HastaneId = hm.KeepId
+FROM dbo.Hastane_Klinikleri hk
+JOIN HastaneMap hm ON hk.HastaneId = hm.HastaneId AND hm.HastaneId <> hm.KeepId
+WHERE NOT EXISTS (
+    SELECT 1 FROM dbo.Hastane_Klinikleri hk2
+    WHERE hk2.HastaneId = hm.KeepId AND hk2.KlinikId = hk.KlinikId
+);
+
+;WITH HastaneMap AS (
+    SELECT HastaneId, MIN(HastaneId) OVER (PARTITION BY IlceId, HastaneAdi) AS KeepId
+    FROM dbo.Hastaneler
+)
+DELETE hk FROM dbo.Hastane_Klinikleri hk
+JOIN HastaneMap hm ON hk.HastaneId = hm.HastaneId
+WHERE hm.HastaneId <> hm.KeepId;
+
+;WITH HastaneMap AS (
+    SELECT HastaneId, MIN(HastaneId) OVER (PARTITION BY IlceId, HastaneAdi) AS KeepId
+    FROM dbo.Hastaneler
+)
+DELETE h FROM dbo.Hastaneler h
+JOIN HastaneMap hm ON h.HastaneId = hm.HastaneId
+WHERE hm.HastaneId <> hm.KeepId;
+
+IF NOT EXISTS (SELECT 1 FROM sys.key_constraints WHERE name = N'UQ_Ilceler_Sehir_Ad')
+    ALTER TABLE dbo.Ilceler ADD CONSTRAINT UQ_Ilceler_Sehir_Ad UNIQUE (SehirId, IlceAdi);
+IF NOT EXISTS (SELECT 1 FROM sys.key_constraints WHERE name = N'UQ_Hastaneler_Ilce_Ad')
+    ALTER TABLE dbo.Hastaneler ADD CONSTRAINT UQ_Hastaneler_Ilce_Ad UNIQUE (IlceId, HastaneAdi);
+GO
+
+-- A.3 Favoriler Tablosu
+IF OBJECT_ID(N'dbo.Favoriler', N'U') IS NULL
+CREATE TABLE dbo.Favoriler (
+    FavoriId INT IDENTITY(1,1) PRIMARY KEY,
+    KullaniciId INT NOT NULL REFERENCES dbo.Kullanicilar(KullaniciId),
+    DoktorId INT NOT NULL REFERENCES dbo.Doktorlar(DoktorId),
+    EklenmeTarihi DATETIME2 NOT NULL DEFAULT GETDATE(),
+    CONSTRAINT UQ_Favoriler_Kullanici_Doktor UNIQUE (KullaniciId, DoktorId)
+);
+GO
+
+-- A.4 Kapasite Tutarlılığı: Hastane_Klinikleri.GunlukKap kolonunu kaldır (tek kaynak Doktorlar.GunlukKapasite)
+IF COL_LENGTH('dbo.Hastane_Klinikleri', 'GunlukKap') IS NOT NULL
+BEGIN
+    DECLARE @dfName NVARCHAR(200);
+    SELECT @dfName = dc.name
+    FROM sys.default_constraints dc
+    JOIN sys.columns c ON dc.parent_object_id = c.object_id AND dc.parent_column_id = c.column_id
+    WHERE dc.parent_object_id = OBJECT_ID('dbo.Hastane_Klinikleri') AND c.name = N'GunlukKap';
+    IF @dfName IS NOT NULL EXEC(N'ALTER TABLE dbo.Hastane_Klinikleri DROP CONSTRAINT ' + @dfName);
+    ALTER TABLE dbo.Hastane_Klinikleri DROP COLUMN GunlukKap;
+END
+GO
+
+-- A.6 Bolgeler Lookup Tablosu (3NF Normalizasyon)
+IF OBJECT_ID(N'dbo.Bolgeler', N'U') IS NULL
+CREATE TABLE dbo.Bolgeler (
+    BolgeId INT IDENTITY(1,1) PRIMARY KEY,
+    BolgeAdi NVARCHAR(50) NOT NULL UNIQUE
+);
+
+IF COL_LENGTH('dbo.Sehirler', 'Bolge') IS NOT NULL
+BEGIN
+    INSERT INTO dbo.Bolgeler (BolgeAdi)
+    SELECT DISTINCT s.Bolge FROM dbo.Sehirler s
+    WHERE s.Bolge IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.Bolgeler b WHERE b.BolgeAdi = s.Bolge);
+
+    IF COL_LENGTH('dbo.Sehirler', 'BolgeId') IS NULL
+        ALTER TABLE dbo.Sehirler ADD BolgeId INT NULL REFERENCES dbo.Bolgeler(BolgeId);
+
+    EXEC(N'UPDATE s SET s.BolgeId = b.BolgeId FROM dbo.Sehirler s JOIN dbo.Bolgeler b ON s.Bolge = b.BolgeAdi WHERE s.BolgeId IS NULL');
+    EXEC(N'ALTER TABLE dbo.Sehirler ALTER COLUMN BolgeId INT NOT NULL');
+    EXEC(N'ALTER TABLE dbo.Sehirler DROP COLUMN Bolge');
+END
+GO
