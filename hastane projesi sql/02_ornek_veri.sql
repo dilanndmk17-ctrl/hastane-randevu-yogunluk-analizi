@@ -112,7 +112,9 @@ INSERT INTO dbo.Ilceler (SehirId, IlceAdi)
 SELECT v.SehirId, v.IlceAdi
 FROM (VALUES
     (23, N'Kovancılar'), (23, N'Karakoçan'), (23, N'Palu'),
-    (34, N'Kadıköy'), (34, N'Beşiktaş'), (34, N'Üsküdar'),
+    (34, N'Kadıköy'), (34, N'Beşiktaş'), (34, N'Üsküdar'), (34, N'Başakşehir'),
+    (34, N'Fatih'), (34, N'Şişli'), (34, N'Bakırköy'), (34, N'Kartal'),
+    (34, N'Ümraniye'), (34, N'Pendik'),
     (6, N'Çankaya'), (6, N'Keçiören'),
     (35, N'Konak'), (35, N'Bornova'),
     (44, N'Battalgazi'), (44, N'Yeşilyurt')
@@ -123,22 +125,48 @@ GO
 
 DECLARE @ElazigMerkez INT = (SELECT IlceId FROM dbo.Ilceler WHERE SehirId = 23 AND IlceAdi = N'Merkez');
 DECLARE @Kovancilar INT = (SELECT IlceId FROM dbo.Ilceler WHERE SehirId = 23 AND IlceAdi = N'Kovancılar');
+DECLARE @Basaksehir INT = (SELECT IlceId FROM dbo.Ilceler WHERE SehirId = 34 AND IlceAdi = N'Başakşehir');
+DECLARE @Kadikoy INT = (SELECT IlceId FROM dbo.Ilceler WHERE SehirId = 34 AND IlceAdi = N'Kadıköy');
+DECLARE @Uskudar INT = (SELECT IlceId FROM dbo.Ilceler WHERE SehirId = 34 AND IlceAdi = N'Üsküdar');
+DECLARE @Fatih INT = (SELECT IlceId FROM dbo.Ilceler WHERE SehirId = 34 AND IlceAdi = N'Fatih');
+DECLARE @Sisli INT = (SELECT IlceId FROM dbo.Ilceler WHERE SehirId = 34 AND IlceAdi = N'Şişli');
+DECLARE @Bakirkoy INT = (SELECT IlceId FROM dbo.Ilceler WHERE SehirId = 34 AND IlceAdi = N'Bakırköy');
+DECLARE @Kartal INT = (SELECT IlceId FROM dbo.Ilceler WHERE SehirId = 34 AND IlceAdi = N'Kartal');
+DECLARE @Umraniye INT = (SELECT IlceId FROM dbo.Ilceler WHERE SehirId = 34 AND IlceAdi = N'Ümraniye');
+DECLARE @Besiktas INT = (SELECT IlceId FROM dbo.Ilceler WHERE SehirId = 34 AND IlceAdi = N'Beşiktaş');
+DECLARE @Pendik INT = (SELECT IlceId FROM dbo.Ilceler WHERE SehirId = 34 AND IlceAdi = N'Pendik');
 
 INSERT INTO dbo.Hastaneler (IlceId, HastaneAdi, Adres, Telefon, Enlem, Boylam, AktifMi)
 SELECT v.IlceId, v.HastaneAdi, v.Adres, v.Telefon, v.Enlem, v.Boylam, 1
 FROM (VALUES
-    (@ElazigMerkez, N'Fethi Sekin Şehir Hastanesi',    N'Ulukent Mah. Elazığ',    N'0424 606 60 00', 38.678900, 39.254200),
-    (@ElazigMerkez, N'Fırat Üniversitesi Hastanesi',   N'Üniversite Mah. Elazığ', N'0424 233 35 55', 38.681200, 39.201500),
-    (@ElazigMerkez, N'Elazığ Harput Devlet Hastanesi', N'Merkez / Elazığ',        N'0424 238 10 00', 38.672500, 39.218000),
-    (@Kovancilar,   N'Kovancılar Devlet Hastanesi',    N'Kovancılar / Elazığ',    N'0424 611 20 10', 38.716500, 39.865400)
+    (@ElazigMerkez, N'Fethi Sekin Şehir Hastanesi',                       N'Ulukent Mah. Elazığ',            N'0424 606 60 00', 38.678900, 39.254200),
+    (@ElazigMerkez, N'Fırat Üniversitesi Hastanesi',                      N'Üniversite Mah. Elazığ',         N'0424 233 35 55', 38.681200, 39.201500),
+    (@ElazigMerkez, N'Elazığ Harput Devlet Hastanesi',                    N'Merkez / Elazığ',                N'0424 238 10 00', 38.672500, 39.218000),
+    (@Kovancilar,   N'Kovancılar Devlet Hastanesi',                       N'Kovancılar / Elazığ',            N'0424 611 20 10', 38.716500, 39.865400),
+    (@Basaksehir,   N'Başakşehir Çam ve Sakura Şehir Hastanesi',          N'Başakşehir / İstanbul',          N'0212 909 60 00', 41.106600, 28.779800),
+    (@Kadikoy,      N'Göztepe Prof. Dr. Süleyman Yalçın Şehir Hastanesi', N'Merdivenköy, Kadıköy / İstanbul', N'0216 606 52 00', 40.985400, 29.057400),
+    (@Kadikoy,      N'Haydarpaşa Numune Eğitim ve Araştırma Hastanesi',   N'Tıbbiye Cad. Kadıköy / İstanbul', N'0216 542 32 32', 41.003300, 29.022600),
+    (@Uskudar,      N'Dr. Siyami Ersek Göğüs Kalp ve Damar Cerrahisi EAH',N'Selimiye, Üsküdar / İstanbul',   N'0216 542 44 44', 41.004900, 29.024900),
+    (@Uskudar,      N'Üsküdar Devlet Hastanesi',                          N'Barbaros, Üsküdar / İstanbul',   N'0216 474 79 00', 41.016300, 29.035500),
+    (@Fatih,        N'İstanbul Üniversitesi İstanbul Tıp Fakültesi (Çapa)',N'Topkapı, Fatih / İstanbul',     N'0212 414 20 00', 41.018200, 28.934700),
+    (@Fatih,        N'İÜ-Cerrahpaşa Tıp Fakültesi Hastanesi',             N'Cerrahpaşa, Fatih / İstanbul',   N'0212 414 30 00', 41.004400, 28.938300),
+    (@Fatih,        N'Haseki Eğitim ve Araştırma Hastanesi',              N'Aksaray, Fatih / İstanbul',      N'0212 529 44 00', 41.009100, 28.943000),
+    (@Sisli,        N'Prof. Dr. Cemil Taşcıoğlu Şehir Hastanesi',         N'Darülaceze, Şişli / İstanbul',   N'0212 314 55 55', 41.061900, 28.975600),
+    (@Sisli,        N'Şişli Hamidiye Etfal Eğitim ve Araştırma Hastanesi',N'Şişli / İstanbul',               N'0212 373 50 00', 41.058300, 28.986600),
+    (@Bakirkoy,     N'Bakırköy Dr. Sadi Konuk Eğitim ve Araştırma Hst.',  N'Zuhuratbaba, Bakırköy / İstanbul',N'0212 414 71 71', 40.994900, 28.873200),
+    (@Kartal,       N'Kartal Dr. Lütfi Kırdar Şehir Hastanesi',           N'Cevizli, Kartal / İstanbul',     N'0216 458 30 00', 40.916300, 29.176300),
+    (@Umraniye,     N'Ümraniye Eğitim ve Araştırma Hastanesi',            N'Elmalıkent, Ümraniye / İstanbul',N'0216 632 18 18', 41.031900, 29.104600),
+    (@Besiktas,     N'Beşiktaş Sait Çiftçi Devlet Hastanesi',             N'Sinanpaşa, Beşiktaş / İstanbul', N'0212 227 29 50', 41.050400, 29.006700),
+    (@Pendik,       N'Marmara Üniversitesi Pendik Eğitim ve Araştırma Hst.',N'Fevzi Çakmak, Pendik / İstanbul',N'0216 625 45 45', 40.888700, 29.261100)
 ) v(IlceId, HastaneAdi, Adres, Telefon, Enlem, Boylam)
-WHERE NOT EXISTS (SELECT 1 FROM dbo.Hastaneler h WHERE h.IlceId = v.IlceId AND h.HastaneAdi = v.HastaneAdi);
+WHERE v.IlceId IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM dbo.Hastaneler h WHERE h.IlceId = v.IlceId AND h.HastaneAdi = v.HastaneAdi);
 
 INSERT INTO dbo.Hastaneler (IlceId, HastaneAdi, Adres, Telefon, Enlem, Boylam, AktifMi)
 SELECT i.IlceId, s.SehirAdi + N' Eğitim ve Araştırma Hastanesi', s.SehirAdi + N' Merkez', N'0424 000 00 00', s.Enlem, s.Boylam, 1
 FROM dbo.Ilceler i
 JOIN dbo.Sehirler s ON i.SehirId = s.SehirId
-WHERE i.IlceAdi = N'Merkez' AND s.SehirId <> 23
+WHERE i.IlceAdi = N'Merkez' AND s.SehirId NOT IN (23, 34)
   AND NOT EXISTS (SELECT 1 FROM dbo.Hastaneler h WHERE h.IlceId = i.IlceId AND h.HastaneAdi = s.SehirAdi + N' Eğitim ve Araştırma Hastanesi');
 
 GO
@@ -156,8 +184,9 @@ WHERE NOT EXISTS (SELECT 1 FROM dbo.Klinikler k WHERE k.KlinikAdi = v.KlinikAdi)
 INSERT INTO dbo.Hastane_Klinikleri (HastaneId, KlinikId)
 SELECT h.HastaneId, k.KlinikId
 FROM dbo.Hastaneler h
+JOIN dbo.Ilceler i ON h.IlceId = i.IlceId
 CROSS JOIN dbo.Klinikler k
-WHERE k.KlinikAdi IN (N'İç Hastalıkları (Dahiliye)', N'Göz Hastalıkları')
+WHERE (k.KlinikAdi IN (N'İç Hastalıkları (Dahiliye)', N'Göz Hastalıkları') OR i.SehirId = 34)
   AND NOT EXISTS (SELECT 1 FROM dbo.Hastane_Klinikleri hk WHERE hk.HastaneId = h.HastaneId AND hk.KlinikId = k.KlinikId);
 
 GO
@@ -195,12 +224,48 @@ FROM (VALUES
 WHERE @FethiDahiliye IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM dbo.Doktorlar d WHERE d.HastaneKlinikId = @FethiDahiliye AND d.MuayeneYeri = v.Pol);
 
+DECLARE @CamSakuraDahiliye INT = (
+    SELECT hk.HastaneKlinikId
+    FROM dbo.Hastane_Klinikleri hk
+    JOIN dbo.Hastaneler h ON hk.HastaneId = h.HastaneId
+    JOIN dbo.Klinikler k ON hk.KlinikId = k.KlinikId
+    WHERE h.HastaneAdi = N'Başakşehir Çam ve Sakura Şehir Hastanesi' AND k.KlinikAdi = N'İç Hastalıkları (Dahiliye)'
+);
+
+INSERT INTO dbo.Doktorlar (HastaneKlinikId, Unvan, Ad, Soyad, MuayeneYeri, GunlukKapasite, AktifMi)
+SELECT @CamSakuraDahiliye, v.Unvan, v.Ad, v.Soyad, v.Pol, 10, 1
+FROM (VALUES
+    (N'Prof. Dr.', N'Serkan', N'Yıldız', N'Pol-1'),
+    (N'Doç. Dr.',  N'Zehra',  N'Kaya',   N'Pol-2'),
+    (N'Uzm. Dr.',  N'Burak',  N'Öztürk', N'Pol-3')
+) v(Unvan, Ad, Soyad, Pol)
+WHERE @CamSakuraDahiliye IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM dbo.Doktorlar d WHERE d.HastaneKlinikId = @CamSakuraDahiliye AND d.MuayeneYeri = v.Pol);
+
+DECLARE @GoztepeDahiliye INT = (
+    SELECT hk.HastaneKlinikId
+    FROM dbo.Hastane_Klinikleri hk
+    JOIN dbo.Hastaneler h ON hk.HastaneId = h.HastaneId
+    JOIN dbo.Klinikler k ON hk.KlinikId = k.KlinikId
+    WHERE h.HastaneAdi = N'Göztepe Prof. Dr. Süleyman Yalçın Şehir Hastanesi' AND k.KlinikAdi = N'İç Hastalıkları (Dahiliye)'
+);
+
+INSERT INTO dbo.Doktorlar (HastaneKlinikId, Unvan, Ad, Soyad, MuayeneYeri, GunlukKapasite, AktifMi)
+SELECT @GoztepeDahiliye, v.Unvan, v.Ad, v.Soyad, v.Pol, 10, 1
+FROM (VALUES
+    (N'Doç. Dr.', N'Merve', N'Şahin', N'Pol-1'),
+    (N'Uzm. Dr.', N'Emre',  N'Çetin', N'Pol-2'),
+    (N'Uzm. Dr.', N'Selin', N'Koç',   N'Pol-3')
+) v(Unvan, Ad, Soyad, Pol)
+WHERE @GoztepeDahiliye IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM dbo.Doktorlar d WHERE d.HastaneKlinikId = @GoztepeDahiliye AND d.MuayeneYeri = v.Pol);
+
 INSERT INTO dbo.Doktorlar (HastaneKlinikId, Unvan, Ad, Soyad, MuayeneYeri, GunlukKapasite, AktifMi)
 SELECT
     hk.HastaneKlinikId,
-    CASE WHEN k.KlinikAdi LIKE N'İç%' THEN N'Uzm. Dr.' ELSE N'Op. Dr.' END,
+    CASE WHEN k.KlinikAdi LIKE N'İç%' THEN N'Uzm. Dr.' WHEN k.KlinikAdi LIKE N'Kardiyoloji%' THEN N'Prof. Dr.' ELSE N'Op. Dr.' END,
     s.SehirAdi,
-    CASE WHEN k.KlinikAdi LIKE N'İç%' THEN N'Dahiliye Hekimi' ELSE N'Göz Hekimi' END,
+    CASE WHEN k.KlinikAdi LIKE N'İç%' THEN N'Dahiliye Hekimi' WHEN k.KlinikAdi LIKE N'Göz%' THEN N'Göz Hekimi' WHEN k.KlinikAdi LIKE N'Kardiyoloji%' THEN N'Kardiyoloji Hekimi' ELSE N'Ortopedi Hekimi' END,
     N'Pol-1',
     10,
     1
