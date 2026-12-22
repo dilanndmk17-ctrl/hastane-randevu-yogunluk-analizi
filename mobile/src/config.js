@@ -55,9 +55,14 @@ export const TIME_SLOTS = [
   '13:00', '13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30',
 ];
 
-export const getNextDays = (count = 7) => {
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  document.documentElement.lang = 'tr';
+  document.documentElement.setAttribute('translate', 'no');
+}
+
+export const getNextDays = (count = 15) => {
   const days = [];
-  const gunAdlari = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+  const gunAdlari = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
   const now = new Date();
   for (let i = 0; i < count; i++) {
     const d = new Date(now);

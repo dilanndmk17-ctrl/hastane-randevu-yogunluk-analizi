@@ -3,13 +3,15 @@ import { Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'reac
 import { API_URL, authHeaders, getDensityStyle, getNextDays } from '../config';
 import { styles } from '../styles';
 
-const NEXT_7_DAYS = getNextDays(7);
+const NEXT_DAYS = getNextDays(15);
 
 export default function AdminScreen({
   token,
   tarih,
   setTarih,
   sehirler,
+  adminSehir,
+  setAdminSehir,
   adminData,
   onOpenPicker,
   onRefresh,
@@ -136,11 +138,48 @@ export default function AdminScreen({
     );
   }
 
+  const trEnYogun = adminData.turkiye_uc_degerler?.en_yogun;
+  const trEnSakin = adminData.turkiye_uc_degerler?.en_sakin;
+
   return (
     <ScrollView contentContainerStyle={styles.formContent}>
+      <Text style={styles.fieldLabel}>📍 Yönetici İl Filtresi (Sadece Seçili İlin Verileri)</Text>
+      <TouchableOpacity
+        style={[styles.selectBox, { marginBottom: 14 }]}
+        onPress={() =>
+          onOpenPicker(
+            'Yönetici İli Seçiniz',
+            sehirler.map((s) => ({ key: String(s.SehirId), label: `${s.SehirId} - ${s.SehirAdi}`, raw: s })),
+            (item) => setAdminSehir(item.raw)
+          )
+        }
+      >
+        <Text style={styles.selectText}>{adminSehir ? `${adminSehir.SehirId} - ${adminSehir.SehirAdi}` : 'Elazığ'}</Text>
+        <Text style={styles.chevron}>▾</Text>
+      </TouchableOpacity>
+
+      {(trEnYogun || trEnSakin) && (
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+          {trEnYogun && (
+            <View style={[styles.miniKpi, { borderTopColor: '#EF4444', paddingHorizontal: 8 }]}>
+              <Text style={{ fontSize: 10, fontWeight: '700', color: '#DC2626' }}>🔴 TR EN YOĞUN</Text>
+              <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A', marginTop: 2 }}>{trEnYogun.SehirAdi}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#EF4444' }}>%{trEnYogun.DolulukYuzdesi}</Text>
+            </View>
+          )}
+          {trEnSakin && (
+            <View style={[styles.miniKpi, { borderTopColor: '#FACC15', paddingHorizontal: 8 }]}>
+              <Text style={{ fontSize: 10, fontWeight: '700', color: '#A16207' }}>🟡 TR EN SAKİN</Text>
+              <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A', marginTop: 2 }}>{trEnSakin.SehirAdi}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#CA8A04' }}>%{trEnSakin.DolulukYuzdesi}</Text>
+            </View>
+          )}
+        </View>
+      )}
+
       <Text style={styles.fieldLabel}>📅 Rapor Tarihi</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-        {NEXT_7_DAYS.map((day) => (
+        {NEXT_DAYS.map((day) => (
           <TouchableOpacity
             key={day.iso}
             style={[styles.timeChip, tarih === day.iso && styles.timeChipActive]}
@@ -151,7 +190,7 @@ export default function AdminScreen({
         ))}
       </ScrollView>
 
-      <Text style={styles.sectionTitle}>📊 Günlük Muayene & Hasta Özeti ({adminData.bugun.Tarih})</Text>
+      <Text style={styles.sectionTitle}>📊 {adminSehir?.SehirAdi || 'Elazığ'} — Günlük Özet ({adminData.bugun.Tarih})</Text>
       <View style={styles.compactKpiRow}>
         <View style={[styles.miniKpi, { borderTopColor: '#22C55E' }]}>
           <Text style={styles.miniKpiNum}>{adminData.bugun.GelenHasta}</Text>
@@ -170,6 +209,25 @@ export default function AdminScreen({
           <Text style={styles.miniKpiLabel}>Ort. {adminData.bugun.OrtMuayeneDk} dk</Text>
         </View>
       </View>
+
+      <Text style={styles.sectionTitle}>📋 {adminSehir?.SehirAdi || 'Elazığ'} — Bugünkü Hasta Girişleri (Aktif & Tamamlanan)</Text>
+      {(!adminData.bugunku_randevular || adminData.bugunku_randevular.length === 0) ? (
+        <View style={styles.chartCard}>
+          <Text style={styles.chartSub}>Seçili tarihte hasta kaydı bulunmuyor.</Text>
+        </View>
+      ) : (
+        adminData.bugunku_randevular.slice(0, 10).map((r) => (
+          <View key={r.RandevuId} style={styles.chartCard}>
+            <View style={styles.chartHeader}>
+              <Text style={styles.chartName}>{r.HastaAdi} • {r.ResmiSaat}</Text>
+              <View style={[styles.statusBadge, { backgroundColor: r.Durum === 'Aktif' ? '#DCFCE7' : r.Durum === 'Iptal' ? '#FEE2E2' : '#E0F2FE' }]}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: r.Durum === 'Aktif' ? '#166534' : r.Durum === 'Iptal' ? '#991B1B' : '#075985' }}>{r.Durum}</Text>
+              </View>
+            </View>
+            <Text style={styles.chartSub}>{r.HastaneAdi} • {r.KlinikAdi} ({r.MuayeneYeri}) — {r.DoktorAdi}</Text>
+          </View>
+        ))
+      )}
 
       <Text style={styles.sectionTitle}>⚠️ Akıllı Yük Dengeleme Uyarıları</Text>
       {adminData.yuk_dengeleme_uyarilari.length === 0 ? (

@@ -14,7 +14,7 @@ def _hasta_randevulari_getir(hasta_id: int) -> list[dict]:
     return run_query(
         """
         SELECT TOP 30
-            r.RandevuId, r.RandevuTarihi,
+            r.RandevuId, r.DoktorId, r.RandevuTarihi,
             CONVERT(VARCHAR(5), r.ResmiSaat, 108) AS ResmiSaat,
             r.Durum,
             d.Unvan + N' ' + d.Ad + N' ' + d.Soyad AS DoktorAdi,

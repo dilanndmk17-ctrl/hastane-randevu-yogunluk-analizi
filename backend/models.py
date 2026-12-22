@@ -57,5 +57,7 @@ class OneriYanit(BaseModel):
 
 class AdminOzetYanit(BaseModel):
     bugun: dict[str, Any]
+    turkiye_uc_degerler: dict[str, Any] = {}
+    bugunku_randevular: list[dict[str, Any]] = []
     doktor_durumlari: list[dict[str, Any]]
     yuk_dengeleme_uyarilari: list[dict[str, str]]

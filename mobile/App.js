@@ -4,6 +4,7 @@ import {
   Alert,
   FlatList,
   Modal,
+  Platform,
   SafeAreaView,
   Text,
   TextInput,
@@ -18,6 +19,7 @@ import {
   getNextDays,
   loadSession,
   saveSession,
+  TIME_SLOTS,
 } from './src/config';
 import { styles } from './src/styles';
 import AdminScreen from './src/screens/AdminScreen';
@@ -27,6 +29,24 @@ import LoginScreen from './src/screens/LoginScreen';
 import SearchScreen from './src/screens/SearchScreen';
 
 const DEFAULT_DATE = getNextDays(7)[0].iso;
+
+const showMessage = (title, body) => {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.alert(`${title}\n\n${body}`);
+  } else {
+    Alert.alert(title, body);
+  }
+};
+
+const pad2 = (n) => String(n).padStart(2, '0');
+const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+};
+const nowHHMM = () => {
+  const d = new Date();
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+};
 
 export default function App() {
   const [booting, setBooting] = useState(true);
@@ -49,6 +69,7 @@ export default function App() {
   const [favoriIds, setFavoriIds] = useState([]);
   const [randevularim, setRandevularim] = useState([]);
   const [adminData, setAdminData] = useState(null);
+  const [adminSehir, setAdminSehir] = useState({ SehirId: 23, SehirAdi: 'Elazığ' });
 
   const [seciliSehir, setSeciliSehir] = useState(null);
   const [seciliIlce, setSeciliIlce] = useState(null);
@@ -61,6 +82,14 @@ export default function App() {
   const [detailType, setDetailType] = useState(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [toast, setToast] = useState(null);
+  const [yeniRandevu, setYeniRandevu] = useState(null);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const t = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   useEffect(() => {
     (async () => {
@@ -119,7 +148,8 @@ export default function App() {
       setFavoriIds(Array.isArray(fRes) ? fRes.map((x) => x.DoktorId) : []);
 
       if (activeUser.rol === 'Yönetici') {
-        const aResp = await fetch(`${API_URL}/admin/ozet?tarih=${activeDate}`, { headers });
+        const sehirParam = adminSehir ? `&sehir_id=${adminSehir.SehirId}` : '';
+        const aResp = await fetch(`${API_URL}/admin/ozet?tarih=${activeDate}${sehirParam}`, { headers });
         if (aResp.status === 401) return handleLogout(true);
         if (aResp.ok) setAdminData(await aResp.json());
       }
@@ -134,7 +164,7 @@ export default function App() {
     if (screen === 'main' && user) {
       loadAllData(user, tarih);
     }
-  }, [screen, tarih]);
+  }, [screen, tarih, adminSehir]);
 
   useEffect(() => {
     if (!seciliDoktor) {
@@ -197,6 +227,34 @@ export default function App() {
     }
   };
 
+  const handleSelectHekim = async (doktor) => {
+    if (!doktor) return;
+    const sehir =
+      sehirler.find((s) => s.SehirId === doktor.SehirId) || { SehirId: doktor.SehirId, SehirAdi: doktor.SehirAdi };
+    const klinik =
+      klinikler.find((k) => k.KlinikId === doktor.KlinikId) || { KlinikId: doktor.KlinikId, KlinikAdi: doktor.KlinikAdi };
+    setSeciliSehir(sehir);
+    setSeciliKlinik(klinik);
+    setSeciliDoktor(doktor);
+    try {
+      const [ilceList, hList] = await Promise.all([
+        fetch(`${API_URL}/ilceler/${doktor.SehirId}`).then((r) => r.json()),
+        fetch(`${API_URL}/hastaneler/${doktor.IlceId}`).then((r) => r.json()),
+      ]);
+      const ilceArr = Array.isArray(ilceList) ? ilceList : [];
+      const hArr = Array.isArray(hList) ? hList : [];
+      setIlceler(ilceArr);
+      setHastaneler(hArr);
+      setSeciliIlce(ilceArr.find((i) => i.IlceId === doktor.IlceId) || { IlceId: doktor.IlceId, IlceAdi: doktor.IlceAdi });
+      setSeciliHastane(
+        hArr.find((h) => h.HastaneId === doktor.HastaneId) || { HastaneId: doktor.HastaneId, HastaneAdi: doktor.HastaneAdi }
+      );
+    } catch {
+      setSeciliIlce({ IlceId: doktor.IlceId, IlceAdi: doktor.IlceAdi });
+      setSeciliHastane({ HastaneId: doktor.HastaneId, HastaneAdi: doktor.HastaneAdi });
+    }
+  };
+
   const handleReset = () => {
     setSeciliSehir(null);
     setSeciliIlce(null);
@@ -209,32 +267,51 @@ export default function App() {
     setOneri(null);
   };
 
-  const handleBookAppointment = async () => {
-    if (!seciliDoktor) return Alert.alert('Eksik Seçim', 'Randevu almak için bir Hekim seçin.');
-    if (doluSaatler.includes(saat)) return Alert.alert('Saat Dolu', 'Lütfen boş bir saat dilimi seçin.');
+  const createAppointment = async (doktor, slot) => {
     try {
       const res = await fetch(`${API_URL}/randevular`, {
         method: 'POST',
         headers: authHeaders(user?.token),
-        body: JSON.stringify({
-          doktor_id: seciliDoktor.DoktorId,
-          randevu_tarihi: tarih,
-          resmi_saat: saat,
-        }),
+        body: JSON.stringify({ doktor_id: doktor.DoktorId, randevu_tarihi: tarih, resmi_saat: slot }),
       });
       if (res.status === 401) return handleLogout(true);
       const data = await res.json();
-      if (!res.ok) return Alert.alert('Randevu Alınamadı ⚠️', data.detail || 'Hata oluştu.');
-      const tahmini = calcEstimatedTime(saat, seciliDoktor.ResmiSaattenFarkDk || 0);
-      Alert.alert(
-        'Randevu Oluşturuldu ✅',
-        `${seciliDoktor.DoktorAdi} (${seciliDoktor.MuayeneYeri})\nTarih: ${tarih}\nResmi Saat: ${saat}\nTahmini Çağrılma: ${tahmini}`
-      );
-      loadAllData(user, tarih);
+      if (!res.ok) return showMessage('Randevu Alınamadı ⚠️', data.detail || 'Hata oluştu.');
+      const tahmini = calcEstimatedTime(slot, doktor.ResmiSaattenFarkDk || 0);
+      setToast({
+        title: 'Randevunuz oluşturuldu ✅',
+        body: `${doktor.DoktorAdi} (${doktor.MuayeneYeri}) • ${tarih} ${slot} • Tahmini: ${tahmini}`,
+      });
+      setYeniRandevu({ DoktorId: doktor.DoktorId, RandevuTarihi: tarih, ResmiSaat: slot });
+      setSaat(slot);
       setActiveTab('appointments');
+      loadAllData(user, tarih);
     } catch {
-      Alert.alert('Bağlantı Hatası', 'Sunucuya bağlanılamadı.');
+      showMessage('Bağlantı Hatası', 'Sunucuya bağlanılamadı.');
     }
+  };
+
+  const handleBookAppointment = async () => {
+    if (!seciliDoktor) return showMessage('Eksik Seçim', 'Randevu almak için bir Hekim seçin.');
+    if (doluSaatler.includes(saat)) return showMessage('Saat Dolu', 'Lütfen boş bir saat dilimi seçin.');
+    return createAppointment(seciliDoktor, saat);
+  };
+
+  const handleQuickBook = async (doktor) => {
+    if (!doktor) return;
+    handleSelectHekim(doktor);
+    let dolu = [];
+    try {
+      const d = await fetch(`${API_URL}/doktorlar/${doktor.DoktorId}/dolu-saatler?tarih=${tarih}`).then((r) => r.json());
+      dolu = Array.isArray(d) ? d : [];
+    } catch {
+      dolu = [];
+    }
+    const minSaat = tarih === todayIso() ? nowHHMM() : '00:00';
+    const uygun = (t) => !dolu.includes(t) && t > minSaat;
+    const slot = uygun(saat) ? saat : TIME_SLOTS.find(uygun);
+    if (!slot) return showMessage('Boş Saat Yok', 'Bu hekimin seçilen tarihte boş saati kalmadı. Başka bir gün seçin.');
+    return createAppointment(doktor, slot);
   };
 
   const handleCancelAppointment = async (randevuId) => {
@@ -367,6 +444,8 @@ export default function App() {
           seciliDoktor={seciliDoktor}
           onSelectSehir={handleSelectSehir}
           onSelectIlce={handleSelectIlce}
+          onSelectHekim={handleSelectHekim}
+          onQuickBook={handleQuickBook}
           setSeciliKlinik={setSeciliKlinik}
           setSeciliHastane={setSeciliHastane}
           setSeciliDoktor={setSeciliDoktor}
@@ -379,18 +458,45 @@ export default function App() {
           onReset={handleReset}
         />
       ) : activeTab === 'appointments' ? (
-        <AppointmentsScreen randevularim={randevularim} onCancel={handleCancelAppointment} />
+        <AppointmentsScreen randevularim={randevularim} onCancel={handleCancelAppointment} yeniRandevu={yeniRandevu} />
       ) : (
         <AdminScreen
           token={user.token}
           tarih={tarih}
           setTarih={setTarih}
           sehirler={sehirler}
+          adminSehir={adminSehir}
+          setAdminSehir={setAdminSehir}
           adminData={adminData}
           onOpenPicker={openPicker}
           onRefresh={() => loadAllData(user, tarih)}
           onUnauthorized={() => handleLogout(true)}
         />
+      )}
+
+      {toast && (
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={() => setToast(null)}
+          style={{
+            position: 'absolute',
+            top: 60,
+            left: 16,
+            right: 16,
+            zIndex: 999,
+            backgroundColor: 'rgba(22, 163, 74, 0.95)',
+            borderRadius: 14,
+            paddingVertical: 14,
+            paddingHorizontal: 16,
+            shadowColor: '#000',
+            shadowOpacity: 0.2,
+            shadowRadius: 10,
+            elevation: 6,
+          }}
+        >
+          <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 15 }}>{toast.title}</Text>
+          <Text style={{ color: '#F0FDF4', fontSize: 12, marginTop: 4 }}>{toast.body}</Text>
+        </TouchableOpacity>
       )}
 
       <View style={styles.tabBar}>

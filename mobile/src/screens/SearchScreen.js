@@ -3,7 +3,7 @@ import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { calcEstimatedTime, getDensityStyle, getNextDays, TIME_SLOTS } from '../config';
 import { styles } from '../styles';
 
-const NEXT_7_DAYS = getNextDays(7);
+const NEXT_DAYS = getNextDays(15);
 
 export default function SearchScreen({
   tarih,
@@ -26,6 +26,8 @@ export default function SearchScreen({
   seciliDoktor,
   onSelectSehir,
   onSelectIlce,
+  onSelectHekim,
+  onQuickBook,
   setSeciliKlinik,
   setSeciliHastane,
   setSeciliDoktor,
@@ -66,9 +68,7 @@ export default function SearchScreen({
       ? doktorlar.filter((d) => d.HastaneId === seciliHastane.HastaneId && d.KlinikId === seciliKlinik.KlinikId)
       : [];
 
-  const favoriDoktorlar = doktorlar.filter(
-    (d) => favoriIds.includes(d.DoktorId) && (!seciliSehir || d.SehirId === seciliSehir.SehirId)
-  );
+  const favoriDoktorlar = doktorlar.filter((d) => favoriIds.includes(d.DoktorId));
 
   const renderField = (label, valueText, onPress, showDensity, densityPct, onDensityPress) => {
     const dStyle = getDensityStyle(densityPct);
@@ -96,7 +96,7 @@ export default function SearchScreen({
     <ScrollView contentContainerStyle={styles.formContent}>
       <Text style={styles.fieldLabel}>📅 Randevu Tarihi</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-        {NEXT_7_DAYS.map((day) => (
+        {NEXT_DAYS.map((day) => (
           <TouchableOpacity
             key={day.iso}
             style={[styles.timeChip, tarih === day.iso && styles.timeChipActive]}
@@ -114,7 +114,7 @@ export default function SearchScreen({
             {favoriDoktorlar.map((d) => {
               const dStyle = getDensityStyle(d.DolulukYuzdesi);
               return (
-                <TouchableOpacity key={d.DoktorId} style={styles.favChip} onPress={() => setSeciliDoktor(d)}>
+                <TouchableOpacity key={d.DoktorId} style={styles.favChip} onPress={() => onSelectHekim(d)}>
                   <View style={[styles.dot, { backgroundColor: dStyle.bg }]} />
                   <Text style={styles.favChipText}>
                     {d.DoktorAdi} ({d.MuayeneYeri}) • %{d.DolulukYuzdesi}
@@ -135,8 +135,8 @@ export default function SearchScreen({
           <Text style={styles.recommendSub}>
             Doluluk: %{oneri.DolulukYuzdesi} ({oneri.YogunlukRengi}) • {oneri.MesafeKaynagi || 'İl merkezinden'}: ~{oneri.MesafeKm} km
           </Text>
-          <TouchableOpacity style={styles.recommendBtn} onPress={() => setSeciliDoktor(oneri)}>
-            <Text style={styles.recommendBtnText}>Hemen Bu Hekimi Seç</Text>
+          <TouchableOpacity style={styles.recommendBtn} onPress={() => onQuickBook(oneri)}>
+            <Text style={styles.recommendBtnText}>Hemen Bu Hekimden Randevu Al</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -238,12 +238,9 @@ export default function SearchScreen({
       )}
 
       {seciliDoktor && (
-        <View style={styles.etaBox}>
+        <View style={styles.etaBox} key={`${seciliDoktor.DoktorId}-${saat}`}>
           <Text style={styles.etaText}>
-            ⏰ Resmi: <Text style={{ fontWeight: '800' }}>{saat}</Text> → Tahmini Çağrılma:{' '}
-            <Text style={{ fontWeight: '800', color: '#0284C7' }}>
-              {calcEstimatedTime(saat, seciliDoktor.ResmiSaattenFarkDk || 0)}
-            </Text>
+            {`⏰ Resmi: ${saat} → Tahmini Çağrılma: ${calcEstimatedTime(saat, seciliDoktor.ResmiSaattenFarkDk || 0)}`}
           </Text>
         </View>
       )}

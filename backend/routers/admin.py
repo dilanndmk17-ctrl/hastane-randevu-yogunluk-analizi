@@ -55,6 +55,74 @@ def admin_ozet(
     bugun["Tarih"] = secili_tarih
     bugun["ToplamMuayeneSaat"] = round((bugun["ToplamMuayeneDk"] or 0) / 60.0, 1)
 
+    sehir_ozetleri = run_query(
+        """
+        SELECT
+            SehirId,
+            SehirAdi,
+            SUM(ToplamKapasite) AS Kap,
+            SUM(ToplamRandevu) AS Rnd,
+            CASE WHEN SUM(ToplamKapasite) = 0 THEN 0 ELSE (SUM(ToplamRandevu) * 100) / SUM(ToplamKapasite) END AS DolulukYuzdesi
+        FROM dbo.fn_IlceYogunluk(%s)
+        GROUP BY SehirId, SehirAdi
+        HAVING SUM(ToplamKapasite) > 0
+        ORDER BY DolulukYuzdesi DESC, SehirAdi
+        """,
+        (secili_tarih,),
+    )
+    turkiye_uc = {
+        "en_yogun": sehir_ozetleri[0] if sehir_ozetleri else None,
+        "en_sakin": sehir_ozetleri[-1] if sehir_ozetleri else None,
+    }
+
+    if sehir_id is not None:
+        bugunku_randevular = run_query(
+            """
+            SELECT TOP 20
+                r.RandevuId,
+                u.Ad + N' ' + u.Soyad AS HastaAdi,
+                CONVERT(VARCHAR(5), r.ResmiSaat, 108) AS ResmiSaat,
+                r.Durum,
+                d.Unvan + N' ' + d.Ad + N' ' + d.Soyad AS DoktorAdi,
+                d.MuayeneYeri,
+                h.HastaneAdi,
+                k.KlinikAdi
+            FROM dbo.Randevular r
+            JOIN dbo.Kullanicilar u ON r.HastaId = u.KullaniciId
+            JOIN dbo.Doktorlar d ON r.DoktorId = d.DoktorId
+            JOIN dbo.Hastane_Klinikleri hk ON d.HastaneKlinikId = hk.HastaneKlinikId
+            JOIN dbo.Hastaneler h ON hk.HastaneId = h.HastaneId
+            JOIN dbo.Ilceler i ON h.IlceId = i.IlceId
+            JOIN dbo.Klinikler k ON hk.KlinikId = k.KlinikId
+            WHERE r.RandevuTarihi = %s AND i.SehirId = %s AND h.AktifMi = 1
+            ORDER BY CASE WHEN r.Durum = N'Aktif' THEN 0 WHEN r.Durum = N'Tamamlandi' THEN 1 ELSE 2 END, r.ResmiSaat
+            """,
+            (secili_tarih, sehir_id),
+        )
+    else:
+        bugunku_randevular = run_query(
+            """
+            SELECT TOP 20
+                r.RandevuId,
+                u.Ad + N' ' + u.Soyad AS HastaAdi,
+                CONVERT(VARCHAR(5), r.ResmiSaat, 108) AS ResmiSaat,
+                r.Durum,
+                d.Unvan + N' ' + d.Ad + N' ' + d.Soyad AS DoktorAdi,
+                d.MuayeneYeri,
+                h.HastaneAdi,
+                k.KlinikAdi
+            FROM dbo.Randevular r
+            JOIN dbo.Kullanicilar u ON r.HastaId = u.KullaniciId
+            JOIN dbo.Doktorlar d ON r.DoktorId = d.DoktorId
+            JOIN dbo.Hastane_Klinikleri hk ON d.HastaneKlinikId = hk.HastaneKlinikId
+            JOIN dbo.Hastaneler h ON hk.HastaneId = h.HastaneId
+            JOIN dbo.Klinikler k ON hk.KlinikId = k.KlinikId
+            WHERE r.RandevuTarihi = %s AND h.AktifMi = 1
+            ORDER BY CASE WHEN r.Durum = N'Aktif' THEN 0 WHEN r.Durum = N'Tamamlandi' THEN 1 ELSE 2 END, r.ResmiSaat
+            """,
+            (secili_tarih,),
+        )
+
     doktor_durumlari = doktor_yogunluk_sorgula(secili_tarih, sadece_aktif=False, sehir_id=sehir_id)[:limit]
 
     uyarilar = []
@@ -76,6 +144,8 @@ def admin_ozet(
 
     return AdminOzetYanit(
         bugun=bugun,
+        turkiye_uc_degerler=turkiye_uc,
+        bugunku_randevular=bugunku_randevular,
         doktor_durumlari=doktor_durumlari,
         yuk_dengeleme_uyarilari=uyarilar[:5],
     )

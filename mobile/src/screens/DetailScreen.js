@@ -49,7 +49,7 @@ export default function DetailScreen({
       sub: `${x.HastaneSayisi} Hastane • ${x.ToplamRandevu}/${x.ToplamKapasite} Randevu`,
     }));
   } else if (detailType === 'klinik') {
-    title = `${seciliKlinik?.KlinikAdi} — Pol-1 / Pol-2 / Pol-3`;
+    title = `${seciliKlinik?.KlinikAdi} — Poliklinikler`;
     rows = sehirDoktorlari
       .filter((d) => d.KlinikId === seciliKlinik?.KlinikId && (!seciliHastane || d.HastaneId === seciliHastane.HastaneId))
       .map((d) => ({
