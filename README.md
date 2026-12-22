@@ -6,6 +6,26 @@ Türkiye'nin **81 ili** genelinde hastane, ilçe, poliklinik (`Pol-1`, `Pol-2`, 
 
 ---
 
+## 📄 Proje Sunumu ve Raporu
+
+* 📊 **[Proje Sunumu (PDF)](./dokumanlar/Hastane_Randevu_Yogunluk_Analizi_Sunum.pdf)** — Problem tanımı, 3 katmanlı mimari, Figma tasarımları, 11 tablolu ER diyagramı, normalizasyon ve yoğunluk algoritmaları.
+* 📝 **[Proje Raporu (PDF)](./dokumanlar/Hastane_Randevu_Yogunluk_Analizi_Rapor.pdf)** — Sistem mimarisi, veritabanı tasarımı, iş kuralları ve **sunum sonrasında hocalarımızın yönelttiği sorulara/geri bildirimlere verilen detaylı cevaplar**.
+
+---
+
+## 🎓 Sunum Sonrası Hoca Soruları ve Geri Bildirim Yanıtları
+
+Sunum sonrasında öğretim üyelerimizin yönelttiği sorular ve değerlendirmeler dikkate alınarak hem **Proje Raporu'nun 5. bölümünde** detaylı şekilde cevaplanmış hem de uygulama arayüzünde gerekli iyileştirmeler yapılmıştır:
+
+1. **Mahmut Hoca — *"Randevu tahminine gerek var mı?"***
+   * **Cevap:** Evet, gerek vardır. Resmî randevu saati planlanan zamandır; gerçek muayeneye alınma saati ise gün içindeki gecikmelere göre sapma gösterir. Sistem, hekimin o günkü ortalama gecikmesini (`ResmiSaat` ile `GercekAlinmaSaati` farkının ortalaması) resmî saate ekleyerek **tahmini çağrılma saati** sunar. Bu sayede hasta gününü ve ulaşımını doğru planlar, bekleme alanındaki yığılma azalır ve hastane yönetimi kronik gecikme yaşayan poliklinikleri tespit edebilir.
+2. **Mahmut Hoca — *"Hastanın giriş verileri ve muayene bilgileri o gün içinde mi giriliyor?"***
+   * **Cevap:** Evet, sistem verilerin olay gerçekleştiği anda (gün içinde canlı olarak) kaydedilmesine göre tasarlanmıştır: randevu alındığında `Aktif` kaydı doluluğu günceller, hasta içeri alındığında `GercekAlinmaSaati` gecikme/tahmin hesabına yansır, muayene bittiğinde `MuayeneBitisSaati` ve `Tamamlandi` durumu ortalama muayene süresini günceller, iptal durumunda ise doluluk anında düşer ve saat yeniden açılır.
+3. **Mehmet Hoca — *"Yönetici panelinde randevular alt alta ve çok karışık görünüyor, düzeltilmeli."***
+   * **Uygulanan Düzeltme & Cevap:** Bu geri bildirim doğrultusunda Yönetici Paneli yeniden düzenlenerek 4 ayrı sekmeye (`Özet`, `Randevular`, `Hekimler`, `Ekle`) ayrıldı. Randevular artık tek bir karmaşık liste yerine **`İlçe → Hastane → Poliklinik`** hiyerarşisinde gruplandırılmakta, ilçe filtreleriyle daraltılabilmekte ve her grup içinde `Aktif` / `Tamamlandi` / `Iptal` durum rozetleri ile saate göre sıralı gösterilmektedir.
+
+---
+
 ## 🛠️ Kullanılan Teknolojiler & Mimari
 
 | Katman | Teknoloji | Görevi |
