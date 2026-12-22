@@ -78,13 +78,14 @@ def admin_ozet(
     if sehir_id is not None:
         bugunku_randevular = run_query(
             """
-            SELECT TOP 20
+            SELECT TOP 60
                 r.RandevuId,
                 u.Ad + N' ' + u.Soyad AS HastaAdi,
                 CONVERT(VARCHAR(5), r.ResmiSaat, 108) AS ResmiSaat,
                 r.Durum,
                 d.Unvan + N' ' + d.Ad + N' ' + d.Soyad AS DoktorAdi,
                 d.MuayeneYeri,
+                i.IlceAdi,
                 h.HastaneAdi,
                 k.KlinikAdi
             FROM dbo.Randevular r
@@ -95,20 +96,23 @@ def admin_ozet(
             JOIN dbo.Ilceler i ON h.IlceId = i.IlceId
             JOIN dbo.Klinikler k ON hk.KlinikId = k.KlinikId
             WHERE r.RandevuTarihi = %s AND i.SehirId = %s AND h.AktifMi = 1
-            ORDER BY CASE WHEN r.Durum = N'Aktif' THEN 0 WHEN r.Durum = N'Tamamlandi' THEN 1 ELSE 2 END, r.ResmiSaat
+            ORDER BY i.IlceAdi, h.HastaneAdi, k.KlinikAdi,
+                     CASE WHEN r.Durum = N'Aktif' THEN 0 WHEN r.Durum = N'Tamamlandi' THEN 1 ELSE 2 END,
+                     r.ResmiSaat
             """,
             (secili_tarih, sehir_id),
         )
     else:
         bugunku_randevular = run_query(
             """
-            SELECT TOP 20
+            SELECT TOP 60
                 r.RandevuId,
                 u.Ad + N' ' + u.Soyad AS HastaAdi,
                 CONVERT(VARCHAR(5), r.ResmiSaat, 108) AS ResmiSaat,
                 r.Durum,
                 d.Unvan + N' ' + d.Ad + N' ' + d.Soyad AS DoktorAdi,
                 d.MuayeneYeri,
+                i.IlceAdi,
                 h.HastaneAdi,
                 k.KlinikAdi
             FROM dbo.Randevular r
@@ -116,9 +120,12 @@ def admin_ozet(
             JOIN dbo.Doktorlar d ON r.DoktorId = d.DoktorId
             JOIN dbo.Hastane_Klinikleri hk ON d.HastaneKlinikId = hk.HastaneKlinikId
             JOIN dbo.Hastaneler h ON hk.HastaneId = h.HastaneId
+            JOIN dbo.Ilceler i ON h.IlceId = i.IlceId
             JOIN dbo.Klinikler k ON hk.KlinikId = k.KlinikId
             WHERE r.RandevuTarihi = %s AND h.AktifMi = 1
-            ORDER BY CASE WHEN r.Durum = N'Aktif' THEN 0 WHEN r.Durum = N'Tamamlandi' THEN 1 ELSE 2 END, r.ResmiSaat
+            ORDER BY i.IlceAdi, h.HastaneAdi, k.KlinikAdi,
+                     CASE WHEN r.Durum = N'Aktif' THEN 0 WHEN r.Durum = N'Tamamlandi' THEN 1 ELSE 2 END,
+                     r.ResmiSaat
             """,
             (secili_tarih,),
         )
