@@ -8,8 +8,8 @@ Türkiye'nin **81 ili** genelinde hastane, ilçe, poliklinik (`Pol-1`, `Pol-2`, 
 
 ## 📄 Proje Sunumu ve Raporu
 
-* 📊 **[Proje Sunumu (PDF)](./dokumanlar/Hastane_Randevu_Yogunluk_Analizi_Sunum.pdf)** — Problem tanımı, 3 katmanlı mimari, Figma tasarımları, 11 tablolu ER diyagramı, normalizasyon ve yoğunluk algoritmaları.
-* 📝 **[Proje Raporu (PDF)](./dokumanlar/Hastane_Randevu_Yogunluk_Analizi_Rapor.pdf)** — Sistem mimarisi, veritabanı tasarımı, iş kuralları ve **sunum sonrasında hocalarımızın yönelttiği sorulara/geri bildirimlere verilen detaylı cevaplar**.
+* 📊 **[Proje Sunumu (`Sunum.pdf`)](./Sunum.pdf)** — Problem tanımı, 3 katmanlı mimari, Figma tasarımları, 11 tablolu ER diyagramı, normalizasyon ve yoğunluk algoritmaları *(hocaların sunum sonrası soruları da raporda cevaplandırılmıştır)*.
+* 📝 **[Proje Raporu (`Proje_Raporu.pdf`)](./Proje_Raporu.pdf)** — Sistem mimarisi, veritabanı tasarımı, iş kuralları ve **hocaların sunum sonrası soruları ile geri bildirimlerinin detaylı cevapları**.
 
 ---
 
